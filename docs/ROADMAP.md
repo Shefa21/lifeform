@@ -1,0 +1,81 @@
+# LIFEFORM: roadmap
+
+**Goal:** the whole app works in a simple form by January 1, 2027. After that, it is improved while in daily use.
+
+---
+
+## Phase 1: the whole app, simple version (CURRENT, December 30 to 31)
+
+One step at a time. After each: run the tests, deploy, list what is unfinished, and wait for the user's OK.
+
+### Step 1: Log and goals (Wednesday 30) (CURRENT STEP)
+- Sign up, sign in, sign out, forgot password, with user isolation tested
+- Add, edit and delete activities, for today or any past day
+- Between midnight and 4 AM, Add asks "Today or yesterday?"
+- Categories: starting list, add, rename, hide, delete when empty
+- Goals: create, edit, pause, finish, let go, delete when empty
+- Goal page with total time and activities
+- Category, minutes and goal suggestions, using simple matching
+- Export everything as JSON
+- Can be added to a phone's home screen
+
+**Finished when:** I can log a real day on my phone, a new activity shows on its goal page with the right total, and "Forgot password" works on the live site.
+
+### Step 2: Wrapped (Thursday 31, morning)
+- Monthly first, then half-year and yearly. All use one feature with a start and end date
+- Queries and tests for every number first, then the story screens
+- Activities without minutes are counted as times
+- Half-year and yearly add month-by-month changes, and goals then and now
+- Opens on the dates in `VISION.md`. A test account can preview any period
+
+**Finished when:** all three open in the test account with a year of sample data, and the numbers match the tests.
+
+### Step 3: World (Thursday 31, afternoon, only if steps 1 and 2 work)
+- Flat illustrated landscape with four areas and about four growth stages each
+- On/off setting, tap an area to see its activities, list view
+- Calculated from the log
+
+**Finished when:** logging an activity changes the right area.
+
+### Step 4: Final check (Thursday 31, evening)
+- No new features
+- Fix bugs, open an export and check it is complete
+- Create my real account with no sample data in it, then turn off new sign-ups
+- Complete the whole flow once on my phone
+
+### If behind
+- **Wednesday night, step 1 not solid:** keep working on it. Everything else waits.
+- **Thursday midday, Wrapped unfinished:** finish monthly only. The first one opens January 31.
+- **Thursday mid-afternoon, world unfinished:** hide it. It will include everything logged from January 1 when it arrives.
+
+Never cut minutes, past-day editing, user isolation or export.
+
+### Sample data
+Lives only in a separate test account, clearly named, in the test Supabase project. It must never be added to the live project.
+
+### Data model
+- `profiles`: time zone, world on or off
+- `categories`: name, colour, world area, hidden
+- `goals`: name, starting point, target, target date, status
+- `goal_changes`: goal, date, what changed
+- `activities`: local date, text, category, minutes, goal, note, created and updated times
+
+Wrapped and the world are both calculated from these tables.
+
+---
+
+## Phase 2: improve with real use (January 2027)
+- Fix what annoys me in daily use
+- Automatic backups
+- By January 28: hand-check one category against my real January
+- **January 31:** first real Wrapped
+
+## Phase 3: polish (February to May)
+Better Wrapped design and wording, better world art.
+
+## Fixed dates
+- **Mid-June:** test half-year Wrapped with real data. It opens June 30.
+- **December 1:** test yearly Wrapped with real data. Feature freeze December 15. It opens December 31.
+
+## Before inviting other users
+Privacy policy, account deletion, abuse protection, and a test with five people.

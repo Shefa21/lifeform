@@ -1,0 +1,37 @@
+# LIFEFORM
+
+A simple daily activity log. Activities can count toward goals. Every month, half-year and year becomes a Wrapped. An optional world shows what is growing.
+
+Real daily use starts January 1, 2027. From then on, the database holds personal data that cannot be recreated.
+
+## Read first
+- `docs/VISION.md`: what the product does, and what it does not
+- `docs/DESIGN.md`: how it looks and how it stays simple
+- `docs/ROADMAP.md`: phases and dates
+
+Work only on the phase marked CURRENT. Do not add features that are not in these files. If something seems missing, ask.
+
+## Stack
+Next.js (App Router), TypeScript strict, Tailwind, Supabase (Postgres, Auth), Zod, Vercel.
+Development only: Vitest, Supabase CLI. No AI services, no 3D.
+Use current stable versions and check official docs. Ask before adding another dependency.
+
+## How to work
+1. Before coding a phase, show me a short plan, the data model, and any risks or contradictions. Wait for approval.
+2. Choose the simplest solution that works.
+3. Commit after each working piece.
+4. Before saying a phase is done: run typecheck, lint and tests, then check the main flow and screenshots at 390px and 1280px wide.
+5. End with what works, what is unfinished, and what you did not test.
+
+## Rules that must never break
+- Every user-owned table has Row Level Security. A test proves user A cannot read or change user B's data.
+- Secrets never reach the browser or git.
+- After January 1, 2027: no reset, seed or destructive migration on production. Export first and ask me.
+- Each activity stores the user's local date. Totals use that date, not the UTC time.
+- Durations are stored as whole minutes, or empty when not given. Never guess them.
+- Every Wrapped number comes from a database query and has a test. Never estimate or invent one.
+- If saving fails, keep what the user typed and let them retry.
+- Text input and fonts work for Latin and Bangla scripts.
+
+## Commands
+Add the dev, test, typecheck, lint, migration and export commands here once they exist.
