@@ -1,266 +1,392 @@
 "use client";
-// Step 1: composition only. One view, plain grey, real-world scale.
+// Step 2: one view of the library across the lake at dusk, with real materials, light, water and mist.
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BackSide, BufferGeometry, Color, DoubleSide, Matrix4, MeshBasicMaterial, MeshStandardMaterial, NoToneMapping, PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Euler, type DirectionalLight, type InstancedMesh } from "three";
-import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { bridge, broadleaf, conifer, figure, library, longTable, lump, reed, rope } from "./shapes";
-import { height, landGeometry, noise2, rng, shoreDistance, slope, smooth } from "./terrain";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, Euler, HalfFloatType, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion,
+  RepeatWrapping, Scene as World, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderTarget, type DirectionalLight, type InstancedMesh, type Material, type Texture, type WebGLRenderer,
+} from "three";
+import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+import { air, foliage, key } from "./air";
+import { bridge, daisy, fir, library, longTable, lupin, oak, reeds, rope, stone, tuft, type Stone, type Tree } from "./shapes";
+import { bark, boulder, CONTACT, dome, lake, land, masonry, panes, paper, slate, timber, type Pictures } from "./surfaces";
+import { height, landGeometry, noise2, readGround, rng, shoreDistance, smooth, type Ground, type Pixels } from "./terrain";
 
-const grey = (v: number, extra = {}) => new MeshStandardMaterial({ color: new Color(v, v, v), roughness: 1, ...extra });
-const MAT = {
-  land: grey(0.2), stone: grey(0.4), roof: grey(0.16, { side: DoubleSide }), tree: grey(0.085, { side: DoubleSide }), leaf: grey(0.12, { side: DoubleSide }),
-  reed: grey(0.07, { side: DoubleSide }), rock: grey(0.17), wood: grey(0.2), lit: new MeshBasicMaterial({ color: "#ffffff", side: DoubleSide, fog: false }),
-};
-const HAZE = new Color(0.4, 0.4, 0.4);
 export const LIBRARY = { at: [15, 3.1, -128] as [number, number, number], turn: 0.56 };
-const TABLE = { x: -6.4, z: -44.6, turn: 0.3, length: 8.4 };
+const TABLE = { x: -6.4, z: -44.6, turn: 0.74, length: 8.4 };
 
-type Spot = { x: number; y: number; z: number; s: number; turn?: number; wide?: number; tilt?: number };
-// Layer 1 is seen by the viewer but left out of the reflection: small things the ripples would hide anyway
-function Many({ geometry, material, spots, shadow = true, layer = 0 }: { geometry: BufferGeometry; material: MeshStandardMaterial; spots: Spot[]; shadow?: boolean; layer?: 0 | 1 }) {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const m = new Matrix4(), q = new Quaternion(), e = new Euler();
-    spots.forEach((p, i) => ref.current!.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt ?? 0, p.turn ?? 0, (p.tilt ?? 0) * 0.6)), new Vector3(p.s * (p.wide ?? 1), p.s, p.s * (p.wide ?? 1)))));
-    ref.current!.instanceMatrix.needsUpdate = true;
-    ref.current!.computeBoundingSphere();
-  }, [spots]);
-  return <instancedMesh ref={ref} args={[geometry, material, spots.length]} layers={layer} castShadow={shadow} receiveShadow />;
+// ---- Quality: starts from a guess, then steps down if frames come too slowly ----
+export type Tier = "high" | "medium" | "low";
+const TIERS = {
+  high: { dpr: 2, mirror: 1024, every: 1, samples: 4, grass: 1, shadow: 2048, calm: false, rows: 1 },
+  medium: { dpr: 1.5, mirror: 512, every: 2, samples: 4, grass: 0.6, shadow: 2048, calm: false, rows: 2 },
+  low: { dpr: 1, mirror: 384, every: 2, samples: 0, grass: 0.35, shadow: 1024, calm: true, rows: 2 },
+};
+type Quality = (typeof TIERS)[Tier];
+
+// ---- Loading ----
+type Kit = { pictures: Pictures; ground: Ground; stones: Stone[] };
+async function pixels(url: string): Promise<Pixels> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  x.drawImage(img, 0, 0);
+  return x.getImageData(0, 0, c.width, c.height);
 }
+async function load(base: string): Promise<Kit> {
+  const loader = new TextureLoader(), names: Record<keyof Pictures, string> = { rock: "rock", moss: "moss", soil: "soil", pebbles: "pebbles", wall: "wall", roof: "roof", bark: "bark", foliage: "foliage", sky: "sky", ripples: "ripples", noise: "noise", stonesColour: "stones-colour", stonesNormal: "stones-normal", landNormal: "land-normal", landCover: "land-cover" };
+  const picture = async (name: keyof Pictures) => {
+    const t = await loader.loadAsync(`${base}${names[name]}.webp`);
+    if (["rock", "moss", "soil", "pebbles", "wall", "roof", "bark", "foliage", "stonesColour"].includes(name)) t.colorSpace = SRGBColorSpace;
+    if (["rock", "moss", "soil", "pebbles", "wall", "roof", "bark", "ripples", "noise"].includes(name)) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = name === "noise" ? 1 : 4; }
+    if (name === "landNormal" || name === "landCover") { t.flipY = false; t.anisotropy = 2; }
+    if (name === "sky") { t.generateMipmaps = false; t.minFilter = LinearFilter; }
+    return [name, t] as const;
+  };
+  const json = async (name: string) => (await fetch(`${base}${name}.json`)).json();
+  const [list, h, c, sky, stones] = await Promise.all([Promise.all((Object.keys(names) as (keyof Pictures)[]).map(picture)), pixels(`${base}land-height.webp`), pixels(`${base}land-cover.webp`), json("sky"), json("stones")]);
+  const pictures = Object.fromEntries(list) as Pictures;
+  air.uNoise.value = pictures.noise;
+  (sky as number[][]).forEach((v, i) => air.uSH.value[i].fromArray(v));
+  return { pictures, ground: readGround(h, c), stones };
+}
+
+// ---- Many of one thing ----
+type Spot = { x: number; y: number; z: number; s: number; turn?: number; wide?: number; tilt?: number; tint?: [number, number, number]; sun?: number };
+function Many({ geometry, material, spots, shadow = false, layer = 0, part = 1 }: { geometry: BufferGeometry; material: Material; spots: Spot[]; shadow?: boolean; layer?: 0 | 1; part?: number }) {
+  const ref = useRef<InstancedMesh>(null);
+  const own = useMemo(() => {
+    const g = new BufferGeometry(), aux = new Float32Array(spots.length * 4);
+    g.index = geometry.index;
+    for (const [k, a] of Object.entries(geometry.attributes)) g.setAttribute(k, a);
+    spots.forEach((p, i) => aux.set([...(p.tint ?? [1, 1, 1]), p.sun ?? 0], i * 4));
+    g.setAttribute("aux", new InstancedBufferAttribute(aux, 4));
+    return g;
+  }, [geometry, spots]);
+  useLayoutEffect(() => {
+    const m = new Matrix4(), q = new Quaternion(), e = new Euler(), mesh = ref.current!;
+    spots.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt ?? 0, p.turn ?? 0, (p.tilt ?? 0) * 0.6)), new Vector3(p.s * (p.wide ?? 1), p.s, p.s * (p.wide ?? 1)))));
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [spots]);
+  if (!spots.length) return null;
+  return <instancedMesh ref={ref} args={[own, material, spots.length]} count={Math.ceil(spots.length * part)} layers={layer} castShadow={shadow} receiveShadow frustumCulled={false} />;
+}
+
+// ---- Forest ----
+// Distant trees are pictures of the real ones, taken once when the World opens: colour and surface direction, so they still take light.
+function portraits(gl: WebGLRenderer, trees: Tree[], map: Texture, half: number) {
+  const cam = new OrthographicCamera(-half, half, 1.01, -0.03, 0.1, 10), out: Texture[] = [];
+  cam.position.z = 5;
+  for (const capture of ["colour", "normal"] as const) {
+    const rt = new WebGLRenderTarget(2048, 1024, { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }), leaf = foliage({ map, capture }), wood = foliage({ capture });
+    rt.texture.anisotropy = 2;
+    gl.setRenderTarget(rt);
+    gl.setClearColor(capture === "colour" ? 0x2c3824 : 0x80c0c0, 0);
+    gl.clear();
+    trees.forEach((t, i) => {
+      const w = new World(), g = t.wood.clone(), n = g.attributes.position.count;
+      g.setAttribute("color", new BufferAttribute(new Float32Array(n * 3).map((_, k) => [0.055, 0.042, 0.032][k % 3]), 3));
+      g.setAttribute("uv", new BufferAttribute(new Float32Array(n * 2), 2));
+      w.add(new Mesh(t.leaf, leaf), new Mesh(g, wood));
+      rt.viewport.set(i * 512, 0, 512, 1024); rt.scissor.set(i * 512, 0, 512, 1024); rt.scissorTest = true;
+      gl.setRenderTarget(rt);
+      gl.render(w, cam);
+      g.dispose();
+    });
+    leaf.dispose(); wood.dispose();
+    out.push(rt.texture);
+  }
+  gl.setRenderTarget(null);
+  gl.setClearColor(0, 1);
+  return { map: out[0], normals: out[1] };
+}
+const card = (half: number) => {
+  const g = new PlaneGeometry(half * 2, 1.04);
+  g.translate(0, 0.49, 0);
+  g.setAttribute("color", new BufferAttribute(new Float32Array(12).fill(1), 3));
+  return g;
+};
 
 // Trees stand where trees would: in stands, thinner on steep rock, none on the peaks or among the buildings.
-function plant(wide: number) {
-  const r = rng(91), near: Spot[][] = Array.from({ length: 7 }, () => []), far: Spot[][] = Array.from({ length: 3 }, () => []), broad: Spot[][] = Array.from({ length: 3 }, () => []);
-  for (let i = 0; i < 30000; i++) {
-    const a = (r() - 0.5) * 2 * wide, d = 66 + Math.pow(r(), 0.8) * 1750, x = Math.sin(a) * d, z = -Math.cos(a) * d, pick = r(), size = r();
-    const stand = noise2(x * 0.011 + 7, z * 0.011) * 0.7 + noise2(x * 0.043, z * 0.043 + 5) * 0.3;
-    if (stand < 0.4 + (d < 300 ? 0.08 : 0) + r() * 0.1) continue;
-    const shore = shoreDistance(x, z);
-    if (shore < 4 || Math.hypot(x - 18, z + 132) < 36 || (Math.abs(z + 196) < 15 && x > -70 && x < 45)) continue;
-    const y = height(x, z), line = 330 + noise2(x * 0.004, z * 0.004) * 150;
-    if (y > line || slope(x, z) > 1.25 + r() * 0.3) continue;
-    const thin = 1 - smooth(line - 160, line, y) * 0.6, tall = (9 + Math.pow(size, 1.7) * 23) * thin;
-    const spot = { x, y: y - 0.3, z, s: tall, turn: r() * 6.3, wide: 0.8 + r() * 0.5, tilt: (r() - 0.5) * 0.05 };
-    if (d < 330) (pick < 0.13 && shore < 60 ? broad[i % 3] : near[i % 7]).push(pick < 0.13 && shore < 60 ? { ...spot, s: 7 + size * 8, wide: 1 } : spot);
-    else far[i % 3].push({ ...spot, s: spot.s * 1.1, wide: spot.wide * 1.15 });
+function plant(ground: Ground, wide: number) {
+  const r = rng(91), firs: Spot[] = [], broad: Spot[] = [], tries = Math.round(72000 * wide);
+  for (let i = 0; i < tries; i++) {
+    const a = (r() - 0.5) * 2 * wide, d = 62 + Math.pow(r(), 0.72) * 1900, x = Math.sin(a) * d, z = -Math.cos(a) * d, pick = r(), size = r();
+    const stand = noise2(x * 0.011 + 7, z * 0.011) * 0.65 + noise2(x * 0.043, z * 0.043 + 5) * 0.35;
+    if (stand < 0.33 + (d < 300 ? 0.1 : -0.05 * smooth(300, 800, d)) + r() * 0.1) continue;
+    if (d < 520) { if (shoreDistance(x, z) < 4 || Math.hypot(x - 18, z + 132) < 33 || (Math.abs(z + 196) < 13 && x > -70 && x < 45)) continue; }
+    const y = ground.at(x, z), line = 350 + noise2(x * 0.004, z * 0.004) * 170;
+    if (y > line || ground.slope(x, z) > 1.75 + r() * 0.7) continue;
+    const thin = 1 - smooth(line - 170, line, y) * 0.62, leafy = pick < 0.1 && d < 420 && y < 40, tall = leafy ? 8 + size * 8 : (10 + Math.pow(size, 1.6) * 21) * thin;
+    (leafy ? broad : firs).push({ x, y: y - 0.4, z, s: tall, wide: 0.85 + r() * 0.4, tint: [leafy ? r() * 0.35 : r(), r() * r() * (leafy ? 0.4 : 1), 0], sun: d > 240 ? ground.cover(x, z, 2) : 0 });
   }
-  return { near, far, broad };
+  const near = (p: Spot, q: Spot) => p.x * p.x + p.z * p.z - q.x * q.x - q.z * q.z; // nearest first, so hidden ones cost little
+  return { firs: firs.sort(near), broad: broad.sort(near) };
 }
 
-function Forest({ wide }: { wide: number }) {
-  const { near, far, broad } = useMemo(() => plant(wide), [wide]);
-  const shapes = useMemo(() => ({
-    near: Array.from({ length: 7 }, (_, i) => conifer(i + 1, 9 + (i % 4) * 2, 8)),
-    far: Array.from({ length: 3 }, (_, i) => conifer(i + 20, 3, 5)),
-    broad: Array.from({ length: 3 }, (_, i) => broadleaf(i + 2, 30, 0)),
-    hero: [conifer(41, 24, 13), conifer(43, 20, 12), conifer(47, 17, 11)],
-    shade: [broadleaf(12, 230, 1), broadleaf(17, 130, 1)],
+function Forest({ kit, wide }: { kit: Kit; wide: number }) {
+  const gl = useThree((s) => s.gl);
+  const { firs, broad } = useMemo(() => plant(kit.ground, wide), [kit, wide]);
+  const make = useMemo(() => {
+    const map = kit.pictures.foliage, firTrees = [fir(41, 25, 0.175), fir(43, 21, 0.2), fir(47, 28, 0.15), fir(53, 19, 0.165)], oaks = [oak(2, 7, 150, 0.15), oak(3, 6, 130, 0.16), oak(5, 8, 150, 0.14), oak(8, 6, 120, 0.17)];
+    const a = portraits(gl, firTrees, map, 0.26), b = portraits(gl, oaks, map, 0.52);
+    return {
+      firCard: card(0.26), oakCard: card(0.52), firPic: foliage({ ...a, flat: true, thin: 0.25 }), oakPic: foliage({ ...b, flat: true, thin: 0.35, tone: 0.42 }),
+      hero: firTrees.slice(0, 3), shade: [oak(12, 11, 1500, 0.074), oak(17, 9, 900, 0.086)], needles: foliage({ map, thin: 0.25, sway: 0.16 }), leaves: foliage({ map, thin: 0.75, sway: 0.2 }), wood: bark(kit.pictures),
+    };
+  }, [gl, kit]);
+  const on = (x: number, z: number, s: number, turn: number, wideness = 1, tint: [number, number, number] = [1, 1, 1]): Spot => ({ x, y: height(x, z) - 0.15, z, s, turn, wide: wideness, tint });
+  const spots = useMemo(() => ({
+    hero: [[on(-22, -66, 25, 1, 0.95), on(38, -146, 27, 4)], [on(-28, -78, 19, 2, 1.1), on(48, -141, 21, 1, 1.2), on(33, -156, 23, 3)], [on(-17.5, -60, 12, 5, 1.25), on(1.5, -150, 15, 2, 1.2), on(55, -128, 13, 2, 1.3)]],
+    shade: [[on(-10.6, -47.5, 17, 0.6, 1.08, [0.52, 0.52, 0.46])], [on(-17.5, -53, 12.5, 2.4, 1.05, [0.5, 0.5, 0.4])]],
   }), []);
-  const on = (x: number, z: number, s: number, turn: number, wideness = 1): Spot => ({ x, y: height(x, z) - 0.15, z, s, turn, wide: wideness });
   return (
     <group>
-      {near.map((s, i) => <Many key={`n${i}`} geometry={shapes.near[i]} material={MAT.tree} spots={s} />)}
-      {far.map((s, i) => <Many key={`f${i}`} geometry={shapes.far[i]} material={MAT.tree} spots={s} shadow={false} />)}
-      {broad.map((s, i) => <Many key={`b${i}`} geometry={shapes.broad[i]} material={MAT.leaf} spots={s} />)}
-      {/* The two trees the lamps hang from, and the stand behind them */}
-      <Many geometry={shapes.shade[0]} material={MAT.leaf} spots={[on(-10.6, -47.5, 17, 0.6, 0.92)]} />
-      <Many geometry={shapes.shade[1]} material={MAT.leaf} spots={[on(-17.5, -53, 12.5, 2.4, 0.95)]} />
-      <Many geometry={shapes.hero[0]} material={MAT.tree} spots={[on(-22, -66, 25, 1, 0.95), on(38, -146, 27, 4, 1)]} />
-      <Many geometry={shapes.hero[1]} material={MAT.tree} spots={[on(-28, -78, 19, 2, 1.1), on(48, -141, 21, 1, 1.2), on(33, -156, 23, 3, 1)]} />
-      <Many geometry={shapes.hero[2]} material={MAT.tree} spots={[on(-17.5, -60, 12, 5, 1.25), on(1.5, -150, 15, 2, 1.2), on(55, -128, 13, 2, 1.3)]} />
+      <Many geometry={make.firCard} material={make.firPic} spots={firs} />
+      <Many geometry={make.oakCard} material={make.oakPic} spots={broad} />
+      {make.hero.map((t, i) => <group key={i}><Many geometry={t.leaf} material={make.needles} spots={spots.hero[i]} shadow /><Many geometry={t.wood} material={make.wood} spots={spots.hero[i]} shadow /></group>)}
+      {/* The two trees the lamps hang from */}
+      {make.shade.map((t, i) => <group key={i}><Many geometry={t.leaf} material={make.leaves} spots={spots.shade[i]} shadow /><Many geometry={t.wood} material={make.wood} spots={spots.shade[i]} shadow /></group>)}
     </group>
   );
 }
 
-function Foreground() {
-  const parts = useMemo(() => {
-    const r = rng(17), rocks: Spot[][] = [[], [], [], []], reeds: Spot[][] = [[], [], [], [], []], pebbles: Spot[] = [];
-    // Wet stones: a few big ones set by hand, then many small ones around them
-    const big: [number, number, number][] = [[1.5, -6.5, 0.36], [2.35, -7.6, 0.58], [0.72, -6.1, 0.2], [3.2, -8.8, 0.62], [1.7, -9.4, 0.27], [0.15, -7.3, 0.17], [2.9, -11.6, 0.42], [-3.9, -13.5, 0.5], [-5.2, -21, 0.7]];
-    big.forEach(([x, z, s], i) => rocks[i % 4].push({ x, y: Math.max(-0.12, height(x, z)) + s * 0.1, z, s, turn: i * 1.9, wide: 1.25, tilt: 0.16 * ((i % 3) - 1) }));
-    for (let i = 0; i < 620; i++) {
-      const c = big[(r() * 5) | 0], a = r() * 6.3, d = Math.pow(r(), 0.7) * 2.6, x = i < 340 ? c[0] + Math.cos(a) * d : 0.35 + Math.pow(r(), 0.8) * 5, z = i < 340 ? c[1] + Math.sin(a) * d * 0.8 + 0.8 : -2.4 - r() * 3.6;
-      const s = 0.02 + Math.pow(r(), 3) * 0.16, y = height(x, z);
-      if (y > -0.14 && x > -0.25 + r() * 0.6) (s > 0.09 ? rocks[i % 4] : pebbles).push({ x, y: y + s * 0.2, z, s, turn: r() * 6, wide: 1.2, tilt: (r() - 0.5) * 0.5 });
-    }
-    for (let i = 0; i < 46; i++) { // stones along the library's shore
-      const x = -8 + r() * 44, z = -112 - r() * 28, d = shoreDistance(x, z);
-      if (Math.abs(d) < 2.4) rocks[i % 4].push({ x, y: Math.max(-0.1, height(x, z)), z, s: 0.5 + r() * 1.1, turn: r() * 6, wide: 1.2 });
-    }
-    // Reeds grow in clumps in the shallows, on the left only
-    const clumps: [number, number, number, number][] = [[-1.7, -6.6, 0.4, 85], [-2.5, -7.9, 0.6, 110], [-1.3, -7.6, 0.24, 38], [-3.6, -9.6, 0.8, 150], [-4.6, -13, 1, 130], [-5.6, -18, 1.2, 130], [3.9, -9.5, 0.4, 46], [-0.95, -5.7, 0.16, 20], [-1.75, -4.6, 0.3, 46], [-1.15, -3.9, 0.12, 9]];
-    for (const [cx, cz, w, n] of clumps) for (let i = 0; i < n; i++) {
-      const a = r() * 6.3, d = Math.sqrt(-Math.log(1 - r() * 0.95)) * w * 0.62, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-      reeds[i % 5].push({ x, y: Math.max(-0.5, height(x, z)) - 0.05, z, s: (0.8 + r() * 0.95) * (1 - d / (w * 4)), turn: r() * 6.3, wide: 1 });
-    }
-    return { rocks, reeds, pebbles };
-  }, []);
-  const shapes = useMemo(() => ({ rocks: [3, 5, 8, 11].map((s) => lump(s, 3, 0.36)), pebble: lump(9, 1, 0.3), reeds: [reed(0.16, true), reed(0.42, false), reed(0.27, false), reed(0.62, false), reed(0.09, true)] }), []);
+// ---- Shore ----
+const BIG: [number, number, number][] = [[1.5, -6.5, 0.36], [2.35, -7.6, 0.58], [0.72, -6.1, 0.2], [3.2, -8.8, 0.62], [1.7, -9.4, 0.27], [0.15, -7.3, 0.17], [2.9, -11.6, 0.42], [-3.9, -13.5, 0.5], [-5.2, -21, 0.7]];
+function shore(wide: number) {
+  const r = rng(17), rocks: Spot[][] = Array.from({ length: 8 }, () => []), pebbles: Spot[][] = [[], [], []], sedge: Spot[][] = [[], [], []], grass: Spot[][] = [[], [], []], meadow: Spot[][] = [[], []], lupins: Spot[][] = [[], [], []], daisies: Spot[][] = [[], [], []];
+  const spread = (w: number) => { const a = r() * 6.3, d = Math.sqrt(-Math.log(1 - r() * 0.95)) * w; return [Math.cos(a) * d, Math.sin(a) * d]; };
+  BIG.forEach(([x, z, s], i) => rocks[(i * 3) % 8].push({ x, y: Math.max(-0.1, height(x, z)) + s * 0.16, z, s: s * 1.15, turn: i * 1.9, tilt: 0.12 * ((i % 3) - 1) }));
+  for (let i = 0; i < 560; i++) {
+    const c = BIG[(r() * 5) | 0], a = r() * 6.3, d = Math.pow(r(), 0.7) * 2.6, by = i < 330, x = by ? c[0] + Math.cos(a) * d : 0.2 + Math.pow(r(), 0.8) * 5.2, z = by ? c[1] + Math.sin(a) * d * 0.8 + 0.8 : -2.2 - r() * 3.8, s = 0.02 + Math.pow(r(), 3.2) * 0.15, y = height(x, z);
+    if (y > -0.2 && x > -0.35 + r() * 0.6) rocks[i % 8].push({ x, y: y + s * 0.22, z, s, turn: r() * 6, tilt: (r() - 0.5) * 0.7 });
+  }
+  for (let i = 0; i < 90; i++) { const x = -10 + r() * 50, z = -108 - r() * 34, d = shoreDistance(x, z); if (Math.abs(d) < 2.6) rocks[i % 8].push({ x, y: Math.max(-0.1, height(x, z)), z, s: 0.4 + r() * r() * 1.5, turn: r() * 6, tilt: (r() - 0.5) * 0.4 }); }
+  for (let i = 0; i < 260; i++) { const x = -14 + r() * 15, z = -12 - r() * 48, d = shoreDistance(x, z); if (Math.abs(d - 0.4) < 1.3) rocks[i % 8].push({ x, y: Math.max(-0.1, height(x, z)) + 0.02, z, s: 0.1 + r() * r() * 0.5, turn: r() * 6, tilt: (r() - 0.5) * 0.5 }); }
+  const clumps: [number, number, number, number][] = [[-1.7, -6.6, 0.42, 8], [-2.5, -7.9, 0.6, 11], [-1.25, -7.5, 0.22, 3], [-3.6, -9.6, 0.8, 14], [-4.6, -13, 1, 13], [-5.6, -18, 1.2, 14], [3.9, -9.5, 0.4, 5], [-1.9, -4.9, 0.3, 4], [-7, -27, 1.6, 12]];
+  for (const [cx, cz, w, n] of clumps) for (let i = 0; i < n; i++) { const [a, b] = spread(w * 0.62), x = cx + a, z = cz + b; sedge[i % 3].push({ x, y: Math.max(-0.45, height(x, z)) - 0.05, z, s: 1 + r() * 0.75, turn: r() * 6.3, tint: [0.8 + r() * 0.4, 0.9 + r() * 0.2, 0.7 + r() * 0.3] }); }
+  // Grass follows damp ground on the left and thins out among the stones
+  for (let i = 0; i < 3000 && grass[0].length < 230; i++) {
+    const x = -7 + r() * 13, z = -1.2 - r() * 7.5, y = height(x, z), here = noise2(x * 0.9 + 3, z * 0.9) * 0.7 + noise2(x * 3.1, z * 3.1) * 0.4 + smooth(0.7, -1, x) * 0.45 - smooth(0.4, 1.4, x) * smooth(4, 2.4, x) * 0.42;
+    if (y < 0.09 || here < 0.62) continue;
+    grass[i % 3].push({ x, y, z, s: (0.13 + r() * 0.24) * (0.7 + smooth(0.1, 0.5, y) * 0.6), turn: r() * 6.3, wide: 1.1 + r() * 0.5, tint: [0.8 + r() * 0.5, 0.9 + r() * 0.25, 0.75 + r() * 0.3] });
+  }
+  for (let i = 0; i < 20000; i++) {
+    const lib = i % 3 === 0, x = lib ? -12 + r() * 62 : -30 + r() * 31, z = lib ? -104 - r() * 46 : -8 - r() * 60, d = shoreDistance(x, z);
+    if (d < 0.5 || d > 30 || noise2(x * 0.16, z * 0.16) + r() * 0.5 < 0.5 || Math.hypot(x, z) < 8) continue;
+    if (Math.hypot(x - TABLE.x, (z - TABLE.z) * 1.6) < 4.6 || height(x, z) < 0.14) continue;
+    const s = ((lib ? 0.4 : 0.2) + r() * r() * 0.5) * (0.75 + noise2(x * 0.4, z * 0.4) * 0.5);
+    meadow[i % 2].push({ x, y: height(x, z), z, s, turn: r() * 6.3, wide: 1.5 + r(), tint: [0.7 + r() * 0.6, 0.8 + r() * 0.35, 0.7 + r() * 0.3] });
+  }
+  const colours: [number, number, number][] = [[0.17, 0.09, 0.3], [0.3, 0.1, 0.25], [0.11, 0.11, 0.31], [0.4, 0.21, 0.32], [0.24, 0.15, 0.36], [0.2, 0.08, 0.24]];
+  const beds: [number, number, number, number][] = [[-0.98, -3.75, 0.2, 5], [-1.75, -4.1, 0.34, 7], [-3.2, -5.4, 0.6, 9], [2.35, -4.5, 0.3, 5], [3.6, -5, 0.5, 8], [-9.6, -33, 1.6, 16], [-3.4, -41.5, 0.8, 9], [-13.5, -38, 2, 14]];
+  for (const [cx, cz, w, n] of beds) for (let i = 0; i < n; i++) { const [a, b] = spread(w), x = cx + a, z = cz + b, y = height(x, z), far = cz < -20; if (y > 0.1) lupins[i % 3].push({ x, y, z, s: (0.36 + Math.pow(r(), 0.8) * 0.5) * (far ? 1.4 : 1), wide: (far ? 1.3 : 0.85) + r() * 0.35, turn: r() * 6.3, tilt: (r() - 0.5) * 0.14, tint: colours[(r() * 6) | 0] }); }
+  for (let i = 0; i < 74; i++) { const [a, b] = spread(0.62), left = i % 5 < 3, x = (left ? -0.8 : 2.9) + a * (left ? 1.2 : 1.6), z = (left ? -2.9 : -4.1) + b; if (height(x, z) > 0.1) daisies[i % 3].push({ x, y: height(x, z), z, s: 0.12 + r() * 0.13, wide: 0.55 + r() * 0.2, turn: (r() - 0.5) * 3.4, tilt: (r() - 0.5) * 0.5, tint: [1, 1, 1] }); }
+  // Small stones need little detail, and what this screen can never show is left out
+  for (const list of rocks) for (let i = list.length - 1; i >= 0; i--) if (list[i].s < 0.13 || list[i].s < -list[i].z * 0.014) pebbles[i % 3].push(...list.splice(i, 1));
+  const seen = (list: Spot[]) => list.filter((p) => Math.abs(Math.atan2(p.x, 0.2 - p.z)) < wide * 0.62 + 2.2 / Math.hypot(p.x, p.z));
+  return { rocks: rocks.map(seen), pebbles: pebbles.map(seen), sedge: sedge.map(seen), grass: grass.map(seen), meadow: meadow.map(seen), lupins: lupins.map(seen), daisies: daisies.map(seen) };
+}
+
+// Soft dark patches where things touch the ground
+function contacts(s: ReturnType<typeof shore>) {
+  const c = document.createElement("canvas"), n = 1024;
+  c.width = n * 2; c.height = n;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, n * 2, n);
+  const dot = (area: typeof CONTACT.near, half: 0 | 1, wx: number, wz: number, r: number, dark: number) => {
+    const px = ((wx - area.x) / area.z) * n + half * n, py = ((wz - area.y) / area.w) * n, pr = (r / area.z) * n;
+    if (px + pr < half * n || px - pr > (half + 1) * n || pr < 0.5) return;
+    const g = x.createRadialGradient(px, py, pr * 0.25, px, py, pr);
+    g.addColorStop(0, `rgba(0,0,0,${dark})`); g.addColorStop(0.55, `rgba(0,0,0,${dark * 0.45})`); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.save(); x.beginPath(); x.rect(half * n, 0, n, n); x.clip(); x.fillStyle = g; x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill(); x.restore();
+  };
+  for (const p of [...s.rocks.flat(), ...s.pebbles.flat()]) dot(CONTACT.near, 0, p.x, p.z, p.s * 1.9, 0.72);
+  for (const p of s.grass.flat()) dot(CONTACT.near, 0, p.x, p.z, p.s * 0.85, 0.42);
+  for (const p of [...s.lupins.flat(), ...s.sedge.flat()]) dot(CONTACT.near, 0, p.x, p.z, 0.26, 0.4);
+  for (const p of s.meadow.flat()) dot(CONTACT.table, 1, p.x, p.z, p.s * 1.1, 0.3);
+  const cos = Math.cos(TABLE.turn), sin = Math.sin(TABLE.turn);
+  for (let i = -4; i <= 4; i += 0.7) for (const side of [-0.85, 0, 0.85]) dot(CONTACT.table, 1, TABLE.x + i * cos + side * sin, TABLE.z - i * sin + side * cos, 1, side ? 0.4 : 0.5);
+  dot(CONTACT.table, 1, -10.6, -47.5, 2.6, 0.8); dot(CONTACT.table, 1, -10.6, -47.5, 8, 0.35); dot(CONTACT.table, 1, -17.5, -53, 6, 0.4);
+  const t = new CanvasTexture(c);
+  t.flipY = false; t.anisotropy = 4;
+  return t;
+}
+
+function Shore({ kit, spots, q }: { kit: Kit; spots: ReturnType<typeof shore>; q: Quality }) {
+  const make = useMemo(() => ({
+    stones: kit.stones.map((s) => stone(s)), pebbles: kit.stones.slice(0, 3).map((s) => stone(s, true)), rock: boulder(kit.pictures), sedge: [reeds(1, 26, 0.2), reeds(2, 20, 0.17), reeds(3, 30, 0.24)], tufts: [tuft(1, 34, 0.5, 0.034), tuft(2, 28, 0.42, 0.04), tuft(3, 40, 0.55, 0.03)], far: [tuft(5, 13, 0.85, 0.05, 2), tuft(6, 11, 0.75, 0.056, 2)],
+    lupins: [lupin(1), lupin(2), lupin(3)], daisies: [daisy(1), daisy(4), daisy(9)], blades: foliage({ thin: 0.7, sway: 0.05, gloss: 0.5 }), stems: foliage({ thin: 0.5, sway: 0.045, gloss: 0.35 }), petals: foliage({ thin: 1, sway: 0.03 }),
+  }), [kit]);
   return (
     <group>
-      {parts.rocks.map((s, i) => <Many key={`r${i}`} geometry={shapes.rocks[i]} material={MAT.rock} spots={s} />)}
-      <Many geometry={shapes.pebble} material={MAT.rock} spots={parts.pebbles} layer={1} />
-      {parts.reeds.map((s, i) => <Many key={`w${i}`} geometry={shapes.reeds[i]} material={MAT.reed} spots={s} />)}
+      {spots.rocks.map((s, i) => <Many key={`r${i}`} geometry={make.stones[i]} material={make.rock} spots={s} shadow />)}
+      {spots.pebbles.map((s, i) => <Many key={`p${i}`} geometry={make.pebbles[i]} material={make.rock} spots={s} layer={1} />)}
+      {spots.sedge.map((s, i) => <Many key={`s${i}`} geometry={make.sedge[i]} material={make.stems} spots={s} />)}
+      {spots.grass.map((s, i) => <Many key={`g${i}`} geometry={make.tufts[i]} material={make.blades} spots={s} layer={1} part={q.grass} />)}
+      {spots.meadow.map((s, i) => <Many key={`m${i}`} geometry={make.far[i]} material={make.blades} spots={s} layer={1} part={q.grass} />)}
+      {spots.lupins.map((s, i) => <Many key={`l${i}`} geometry={make.lupins[i]} material={make.petals} spots={s} layer={1} />)}
+      {spots.daisies.map((s, i) => <Many key={`d${i}`} geometry={make.daisies[i]} material={make.petals} spots={s} layer={1} />)}
     </group>
   );
 }
 
-function Places() {
+// ---- Buildings and the table ----
+function Places({ kit }: { kit: Kit }) {
   const s = useMemo(() => {
-    const y = height(TABLE.x, TABLE.z), c = Math.cos(TABLE.turn), n = Math.sin(TABLE.turn);
+    const y = height(TABLE.x, TABLE.z), p = kit.pictures;
     const lines = [rope([-10.2, y + 5.3, -47.3], [-2.9, y + 3.9, -47], 0.95, 6, 3), rope([-10.2, y + 4.7, -46.9], [-2.7, y + 3.9, -42.4], 1, 8, 8), rope([-10.9, y + 5, -47.2], [-14.6, y + 4.3, -41], 0.9, 4, 5)];
-    const people = [[TABLE.x + c * 4.9, TABLE.z - n * 4.9 + 0.9, 0.7], [TABLE.x + c * 5.4, TABLE.z - n * 5.4 + 1.3, 3.9]];
-    return { y, lines, people, lib: library(), span: bridge(43, 4), table: longTable(TABLE.length), body: figure() };
-  }, []);
-  const by = LIBRARY.at;
+    // Warm light that falls from windows and lamps onto what is near them
+    const c = Math.cos(LIBRARY.turn), n = Math.sin(LIBRARY.turn), by = LIBRARY.at, lamp = (i: number, x: number, h: number, z: number, reach: number, k: number) => { air.uLamp.value[i].set(x, h, z, reach); air.uLampCol.value[i].setRGB(1.0 * k, 0.56 * k, 0.24 * k); };
+    const lib = (i: number, x: number, h: number, z: number, reach: number, k: number) => lamp(i, by[0] + x * c + z * n, by[1] + h, by[2] - x * n + z * c, reach, k);
+    lib(0, -17.5, 4.5, 0, 26, 3.4); lib(1, -6.5, 4, 11, 19, 2.6); lib(2, 5.5, 4, 14, 20, 2.2);
+    lamp(3, -7.4, y + 2.9, -45, 13, 2); lamp(4, -4, y + 2.7, -44.4, 12, 2); lamp(5, -12.6, y + 3.2, -43.6, 11, 1.3);
+    return { lines, y, lib: library(), span: bridge(43, 4), table: longTable(TABLE.length), stone: masonry(p, 5.2), arch: masonry(p, 5.6), roof: slate(p), glass: panes(), wood: timber(p), lampshade: paper(), ball: new SphereGeometry(1, 14, 10) };
+  }, [kit]);
   return (
     <group>
-      <group position={by} rotation={[0, LIBRARY.turn, 0]}>
-        <mesh geometry={s.lib.stone} material={MAT.stone} castShadow receiveShadow />
-        <mesh geometry={s.lib.roof} material={MAT.roof} castShadow receiveShadow />
-        <mesh geometry={s.lib.lit} material={MAT.lit} />
-        <mesh geometry={s.body} material={MAT.reed} position={[-6.6, -0.3, 11.6]} />
+      <group position={LIBRARY.at} rotation={[0, LIBRARY.turn, 0]}>
+        <mesh geometry={s.lib.stone} material={s.stone} castShadow receiveShadow />
+        <mesh geometry={s.lib.roof} material={s.roof} castShadow receiveShadow />
+        <mesh geometry={s.lib.lit} material={s.glass} />
       </group>
-      <mesh geometry={s.span} material={MAT.stone} position={[-13.5, 0, -196]} rotation={[0, 0.1, 0]} castShadow receiveShadow />
-      <mesh geometry={s.table} material={MAT.wood} position={[TABLE.x, s.y, TABLE.z]} rotation={[0, TABLE.turn, 0]} castShadow receiveShadow />
-      {[[-2.9, -47], [-2.7, -42.4], [-14.6, -41]].map(([x, z]) => <mesh key={z} material={MAT.wood} position={[x, height(x, z) + 1.95, z]} castShadow><cylinderGeometry args={[0.05, 0.075, 4.3, 6]} /></mesh>)}
-      {s.people.map(([x, z, t], i) => <mesh key={i} geometry={s.body} material={MAT.reed} position={[x, height(x, z), z]} rotation={[0, t, 0]} castShadow />)}
+      <mesh geometry={s.span} material={s.arch} position={[-13.5, 0, -196]} rotation={[0, 0.1, 0]} />
+      <mesh geometry={s.table} material={s.wood} position={[TABLE.x, s.y, TABLE.z]} rotation={[0, TABLE.turn, 0]} castShadow receiveShadow />
+      {[-3.1, -1.4, 0.5, 2.2, 3.6].map((d, i) => <mesh key={d} geometry={s.ball} material={s.lampshade} scale={[0.055, 0.075, 0.055]} position={[TABLE.x + d * Math.cos(TABLE.turn), s.y + 0.88, TABLE.z - d * Math.sin(TABLE.turn) + (i % 2) * 0.1]} />)}
+      {[[-2.9, -47], [-2.7, -42.4], [-14.6, -41]].map(([x, z]) => <mesh key={z} material={s.wood} position={[x, height(x, z) + 1.95, z]} castShadow><cylinderGeometry args={[0.05, 0.075, 4.3, 6]} /></mesh>)}
       {s.lines.map((l, i) => (
         <group key={i}>
-          <mesh geometry={l.cord} material={MAT.reed} />
-          {l.bulbs.map((b, k) => <mesh key={k} position={b.p} scale={b.r} material={MAT.lit}><sphereGeometry args={[1, 12, 9]} /></mesh>)}
+          <mesh geometry={l.cord} material={s.wood} />
+          {l.bulbs.map((b, k) => <mesh key={k} position={b.p} scale={[b.r, b.r * 0.92, b.r]} geometry={s.ball} material={s.lampshade} />)}
         </group>
       ))}
     </group>
   );
 }
 
-function Sky() {
-  const material = useMemo(() => new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false,
-    vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-    fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d); float up = max(n.y, 0.);
-      float glow = pow(max(dot(n, normalize(vec3(.16,.13,-1.))), 0.), 9.);
-      float v = mix(.47, .13, pow(smoothstep(0., .8, up), .62)) + glow * .3 * (1. - up);
-      gl_FragColor = vec4(vec3(v), 1.);
-      #include <colorspace_fragment>
-    }`,
-  }), []);
-  return <mesh material={material} renderOrder={-1} frustumCulled={false}><sphereGeometry args={[7000, 32, 20]} /></mesh>;
-}
-
-function Lake() {
-  const water = useMemo(() => {
-    const m = new Reflector(new PlaneGeometry(1400, 1400), {
-      textureWidth: 1024, textureHeight: 1024, clipBias: 0.002, multisample: 2,
-      shader: {
-        name: "Lake", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
-        vertexShader: "uniform mat4 textureMatrix; varying vec4 u; varying vec3 w; void main(){ u = textureMatrix * vec4(position,1.); w = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w,1.); }",
-        fragmentShader: `uniform sampler2D tDiffuse; varying vec4 u; varying vec3 w;
-          void main(){ vec3 v = cameraPosition - w; float dist = length(v); float f = pow(1. - clamp(v.y / dist, 0., 1.), 4.);
-            vec2 p = u.xy / u.w; vec3 c = vec3(0.);
-            float r = (sin(w.z * 2.3 + sin(w.x * .7) * 1.4) * .5 + sin(w.z * 5.1 - w.x * 1.1) * .3) * .0016;
-            for (int i = 0; i < 7; i++) c += texture2D(tDiffuse, p + vec2(r, (float(i) - 3.) * .0021)).rgb;
-            c = mix(vec3(.018), c / 7. * .86, .1 + .9 * f);
-            gl_FragColor = vec4(mix(c, vec3(.4), 1. - exp(-dist * .00055)), 1.);
-            #include <colorspace_fragment>
-          }`,
-      },
-    });
-    m.rotation.x = -Math.PI / 2;
-    m.position.z = -500;
-    return m;
-  }, []);
+function Lake({ kit, q }: { kit: Kit; q: Quality }) {
+  const water = useMemo(() => lake(kit.pictures, q.mirror, q.every), [kit, q]);
   useEffect(() => () => water.dispose(), [water]);
   return <primitive object={water} />;
 }
 
-// Stand still, look around a little. Enough to feel the depth without leaving the one view.
-function Eye({ onReady }: { onReady: () => void }) {
+// ---- Looking around ----
+function Eye() {
   const { gl, size, invalidate } = useThree();
-  const look = useRef({ x: 0, y: 0, tx: 0, ty: 0 }), told = useRef(false);
+  const look = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const still = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   useEffect(() => {
     const el = gl.domElement;
     let from: [number, number] | null = null;
+    const clip = (v: number) => Math.max(-1, Math.min(1, v));
     const start = (e: PointerEvent) => { from = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); };
     const move = (e: PointerEvent) => {
       if (!from) return;
-      const l = look.current, clip = (v: number) => Math.max(-1, Math.min(1, v));
+      const l = look.current;
       l.tx = clip(l.tx - ((e.clientX - from[0]) / size.width) * 1.6);
       l.ty = clip(l.ty + ((e.clientY - from[1]) / size.height) * 1.6);
       from = [e.clientX, e.clientY];
       invalidate();
     };
     const end = () => (from = null);
-    const key = (e: KeyboardEvent) => {
+    const press = (e: KeyboardEvent) => {
       const d = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, 0.25], ArrowDown: [0, -0.25] }[e.key];
       if (!d) return;
-      look.current.tx = Math.max(-1, Math.min(1, look.current.tx + d[0]));
-      look.current.ty = Math.max(-1, Math.min(1, look.current.ty + d[1]));
+      look.current.tx = clip(look.current.tx + d[0]);
+      look.current.ty = clip(look.current.ty + d[1]);
       invalidate();
     };
-    el.addEventListener("pointerdown", start); el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); addEventListener("keydown", key);
-    return () => { el.removeEventListener("pointerdown", start); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end); removeEventListener("keydown", key); };
+    el.addEventListener("pointerdown", start); el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); addEventListener("keydown", press);
+    return () => { el.removeEventListener("pointerdown", start); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end); removeEventListener("keydown", press); };
   }, [gl, size, invalidate]);
-  useFrame((state) => {
-    const l = look.current, cam = state.camera as PerspectiveCamera, tall = size.width < size.height;
-    l.x += (l.tx - l.x) * (still ? 1 : 0.12); l.y += (l.ty - l.y) * (still ? 1 : 0.12);
+  useFrame((state, dt) => {
+    const l = look.current, cam = state.camera as PerspectiveCamera, tall = size.width < size.height, ease = still ? 1 : 1 - Math.exp(-dt * 7);
+    l.x += (l.tx - l.x) * ease; l.y += (l.ty - l.y) * ease;
     const fov = tall ? 56 : 42;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    cam.layers.enable(1);
     cam.position.set(l.x * 1.1, 1.55 + l.y * 0.22, 0.2);
     cam.rotation.set((tall ? 0.098 : 0.112) + l.y * 0.05, (tall ? 0.012 : 0.05) - l.x * 0.11, 0, "YXZ");
-    if (Math.abs(l.tx - l.x) + Math.abs(l.ty - l.y) > 0.002) invalidate();
-    if (!told.current) {
-      told.current = true;
-      cam.layers.enable(1);
-      state.gl.shadowMap.autoUpdate = false; // nothing moves, so shadows are drawn once
-      state.gl.shadowMap.needsUpdate = true;
-      onReady();
-    }
+    if (!still) air.uTime.value += Math.min(dt, 0.1);
   });
   return null;
 }
 
-function Light() {
-  const ref = useRef<DirectionalLight>(null);
+// Filmic picture: restrained glow, tone, a little grain so that dusk never shows bands
+function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow: () => void }) {
+  const { gl, scene, camera, size, viewport } = useThree();
+  const composer = useMemo(() => {
+    const c = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: q.samples });
+    c.addPass(new RenderPass(scene, camera));
+    const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY });
+    grain.blendMode.opacity.value = 0.035;
+    c.addPass(new EffectPass(camera, new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, intensity: 0.62, radius: 0.74 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), new VignetteEffect({ offset: 0.28, darkness: 0.42 }), grain));
+    return c;
+  }, [gl, scene, camera, q]);
+  useEffect(() => () => composer.dispose(), [composer]);
+  useEffect(() => composer.setSize(size.width, size.height), [composer, size, viewport.dpr]);
+  const n = useRef({ frames: 0, told: false, took: [] as number[] });
+  useEffect(() => { n.current.frames = 0; n.current.took = []; air.uCalm.value = q.calm ? 1 : 0; air.uCut.value = q.samples ? 0.06 : 0.5; }, [q]);
+  useFrame((state, dt) => {
+    const s = n.current, shadows = state.gl.shadowMap;
+    if (!s.frames) { shadows.autoUpdate = false; shadows.needsUpdate = true; } // nothing moves far, so shadows are drawn once
+    composer.render(dt);
+    s.frames++;
+    if (!s.told && s.frames > 1) { s.told = true; onReady(); }
+    // After a second to settle, take 60 honest frames. Gaps over a fifth of a second mean the tab was asleep, not slow
+    if (s.frames > 20 && s.took.length < 60 && dt < 0.2 && s.took.push(dt) === 60 && s.took.sort((a, b) => a - b)[36] > 0.034) onSlow();
+  }, 1);
+  return null;
+}
+
+function Light({ q }: { q: Quality }) {
+  const ref = useRef<DirectionalLight>(null), d = key.dir.value;
   useLayoutEffect(() => {
     const l = ref.current!;
     l.target.position.set(4, 0, -92);
     l.target.updateMatrixWorld();
   }, []);
   return (
-    <>
-      <hemisphereLight args={["#ffffff", "#3c3c3c", 1.15]} />
-      <directionalLight ref={ref} position={[-124, 78, -40]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.12}
-        shadow-camera-left={-105} shadow-camera-right={105} shadow-camera-top={80} shadow-camera-bottom={-60} shadow-camera-near={10} shadow-camera-far={330} />
-    </>
+    <directionalLight ref={ref} color={key.col.value} position={[4 + d.x * 170, d.y * 170, -92 + d.z * 170]} intensity={Math.PI} castShadow shadow-mapSize={[q.shadow, q.shadow]} shadow-bias={-0.0008} shadow-normalBias={0.12} shadow-radius={5}
+      shadow-camera-left={-105} shadow-camera-right={105} shadow-camera-top={80} shadow-camera-bottom={-60} shadow-camera-near={10} shadow-camera-far={380} />
   );
 }
 
-function Land({ wide }: { wide: number }) {
-  const g = useMemo(() => landGeometry(wide + 0.12, wide > 0.6 ? 440 : 260, 400), [wide]);
-  useEffect(() => () => g.dispose(), [g]);
-  return <mesh geometry={g} material={MAT.land} receiveShadow castShadow frustumCulled={false} />;
-}
-
-function Scene({ onReady }: { onReady: () => void }) {
+function Scene({ kit, q, onReady, onSlow }: { kit: Kit; q: Quality; onReady: () => void; onSlow: () => void }) {
   const size = useThree((s) => s.size), tall = size.width < size.height;
   // Only what the view can ever show is made: a narrow slice on a phone, a wide one on a laptop
   const wide = tall ? 0.46 : 0.86;
+  const spots = useMemo(() => shore(wide), [wide]);
+  const ground = useMemo(() => ({ geometry: landGeometry(kit.ground, Math.min(1, wide + 0.12), 150, q.rows), material: land(kit.pictures, contacts(spots)) }), [kit, wide, spots, q.rows]);
+  const sky = useMemo(() => dome(kit.pictures.sky), [kit]);
+  useEffect(() => () => ground.geometry.dispose(), [ground]);
   return (
     <>
-      <fogExp2 attach="fog" args={[HAZE, 0.00033]} />
-      <Light /><Sky /><Land wide={wide} /><Forest wide={wide} /><Foreground /><Places /><Lake /><Eye onReady={onReady} />
+      <Light q={q} />
+      <mesh material={sky} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
+      <mesh geometry={ground.geometry} material={ground.material} receiveShadow frustumCulled={false} />
+      <Forest kit={kit} wide={wide} /><Shore kit={kit} spots={spots} q={q} /><Places kit={kit} /><Lake kit={kit} q={q} /><Eye /><Film q={q} onReady={onReady} onSlow={onSlow} />
     </>
   );
 }
 
-export default function Valley({ onReady = () => {} }: { onReady?: () => void }) {
+const guess = (): Tier => {
+  const n = navigator as Navigator & { deviceMemory?: number }, small = Math.min(screen.width, screen.height) < 500;
+  if ((n.deviceMemory ?? 8) <= 3 || n.hardwareConcurrency <= 4) return "low";
+  return small ? "medium" : "high";
+};
+
+export default function Valley({ base = "/world/", tier, onReady = () => {}, onTier = () => {} }: { base?: string; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
+  const [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
+  useEffect(() => { let on = true; load(base).then((k) => on && setKit(k)); return () => { on = false; }; }, [base]);
+  useEffect(() => onTier(level), [level, onTier]);
+  const q = TIERS[level];
   return (
-    <Canvas frameloop="demand" shadows="percentage" dpr={[1, 2]} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: true, toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
-      <Scene onReady={onReady} />
+    <Canvas shadows="percentage" dpr={[1, q.dpr]} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
+      {kit && <Scene kit={kit} q={q} onReady={onReady} onSlow={() => { if (!tier) setLevel((l) => (l === "high" ? "medium" : "low")); }} />}
     </Canvas>
   );
 }

@@ -1,19 +1,26 @@
-// Grey building blocks, in metres. Step 2 replaces surfaces, not proportions.
-import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Euler, ExtrudeGeometry, IcosahedronGeometry, Matrix4, Path, Quaternion, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector3 } from "three";
-import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { noise2, rng } from "./terrain";
+// Everything built or grown in the valley, in metres.
+import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Euler, ExtrudeGeometry, Matrix4, Path, Quaternion, Shape, ShapeGeometry, TubeGeometry, CatmullRomCurve3, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { clamp, noise2, rng } from "./terrain";
 
 type V3 = [number, number, number];
 
 export class Kit {
   private parts: BufferGeometry[] = [];
+  mark = 0; // 0 rubble wall, 1 dressed stone
   add(g: BufferGeometry, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0], size: V3 = [1, 1, 1]) {
     const flat = g.index ? g.toNonIndexed() : g;
-    for (const name of Object.keys(flat.attributes)) if (name !== "position" && name !== "normal") flat.deleteAttribute(name);
-    flat.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
+    for (const name of Object.keys(flat.attributes)) if (!["position", "normal", "uv", "mark"].includes(name)) flat.deleteAttribute(name);
+    if (!flat.attributes.mark) flat.setAttribute("mark", new BufferAttribute(new Float32Array(flat.attributes.position.count).fill(this.mark), 1));
+    const m = new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size));
+    flat.applyMatrix4(m);
+    if (m.determinant() < 0) for (const a of Object.values(flat.attributes)) for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { // keep outsides outside
+      const k = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, k);
+    }
     this.parts.push(flat);
     return this;
   }
+  dressed() { this.mark = 1; return this; }
   box(w: number, h: number, d: number, at: V3, turn?: V3) {
     return this.add(new BoxGeometry(w, h, d), at, turn);
   }
@@ -56,6 +63,7 @@ export function hall(L: number, W: number, eave: number, ridge: number, bays: nu
   stone.add(wall(face, [], T), [0, 0, -W / 2]);
   stone.add(wall(end, gable, T), [-L / 2, 0, 0], [0, -Math.PI / 2, 0], [1, 1, -1]);
   stone.add(wall(end, [], T), [L / 2 - T, 0, 0], [0, Math.PI / 2, 0]);
+  stone.dressed();
   for (const w of long) {
     lit.add(glass(w), [0, 0, W / 2 - T * 0.72]);
     stone.box(0.13, w[3], 0.16, [w[0], w[1] + w[3] / 2, W / 2 - T * 0.6]);
@@ -72,11 +80,14 @@ export function hall(L: number, W: number, eave: number, ridge: number, bays: nu
   for (let i = 0; i <= bays; i++) {
     const x = -L / 2 + pitch * i;
     for (const s of [1, -1]) {
+      stone.mark = 0;
       stone.box(0.95, eave * 0.62 + 4, 1.5, [x, (eave * 0.62 - 4) / 2, s * (W / 2 + 0.6)]);
       stone.box(0.8, eave * 0.3, 0.85, [x, eave * 0.72, s * (W / 2 + 0.32)]);
+      stone.dressed().box(1.1, 0.16, 1.7, [x, eave * 0.62 + 0.06, s * (W / 2 + 0.58)], [s * 0.35, 0, 0]);
     }
   }
-  stone.box(L + 0.7, 4.9, W + 0.7, [0, -1.95, 0]);
+  stone.mark = 0;
+  stone.box(L + 0.7, 4.9, W + 0.7, [0, -1.95, 0]).dressed().box(L + 0.95, 0.18, W + 0.95, [0, 0.52, 0]);
   stone.box(L + 0.5, 0.42, W + 0.6, [0, eave - 0.1, 0]);
   // Steep roof with thickness and a slightly sagging ridge
   const run = Math.hypot(W / 2 + 0.7, ridge - eave + 0.4), tilt = Math.atan2(ridge - eave, W / 2);
@@ -100,7 +111,7 @@ export function library() {
   put(hall(9.5, 6.4, 3.7, 8.2, 3, { w: 0.95, h: 2.1, y: 1 }, [[-1.1, 1, 0.85, 2.6], [1.1, 1, 0.85, 2.6]]), [7.2, -0.6, 8.6], [0, Math.PI / 2, 0]);
   // Stair tower at the join
   const tx = 13.4, tz = -6.2;
-  stone.box(5.6, 21, 5.6, [tx, 6.6, tz]);
+  stone.box(5.6, 21, 5.6, [tx, 6.6, tz]).dressed();
   stone.box(6.1, 0.4, 6.1, [tx, 12.4, tz]);
   stone.box(6.3, 0.6, 6.3, [tx, 17.1, tz]);
   roof.add(new ConeGeometry(4.75, 3.7, 4), [tx, 19.2, tz], [0, Math.PI / 4, 0]);
@@ -110,7 +121,8 @@ export function library() {
   }
   // Chimneys, a small ridge lantern
   for (const [cx, cy, cz, h] of [[-3.1, 17.6, -2.6, 7.4], [6.2, 17.6, -2.6, 7.4], [22.5, 10.4, -4.8, 5]]) {
-    stone.box(1.25, h, 2.1, [cx, cy, cz]).box(1.6, 0.35, 2.45, [cx, cy + h / 2, cz]);
+    stone.mark = 0;
+    stone.box(1.25, h, 2.1, [cx, cy, cz]).dressed().box(1.6, 0.35, 2.45, [cx, cy + h / 2, cz]);
     for (const z of [-0.6, 0, 0.6]) stone.add(new CylinderGeometry(0.2, 0.25, 0.8, 7), [cx, cy + h / 2 + 0.5, cz + z]);
   }
   // Dormers light the upper shelves
@@ -120,7 +132,8 @@ export function library() {
     for (const k of [1, -1]) roof.box(1.55, 0.16, 3.2, [x + k * 0.58, 13.55, 3.2], [0, 0, -k * 0.75]);
   }
   // Terrace and steps down to the water
-  stone.box(33, 3.2, 5.4, [-1, -1.9, 10.4]);
+  stone.mark = 0;
+  stone.box(33, 3.2, 5.4, [-1, -1.9, 10.4]).dressed().box(33.3, 0.16, 5.7, [-1, -0.26, 10.4]);
   for (let i = 0; i < 9; i++) stone.box(5, 0.34, 0.75, [-8.4, -0.55 - i * 0.32, 13.4 + i * 0.7]);
   for (let i = 0; i < 13; i++) if (Math.abs(-15.6 + i * 2.5 + 8.4) > 2.7) stone.box(0.34, 0.95, 0.34, [-15.6 + i * 2.5, 0.15, 12.8]);
   return { stone: stone.done(), roof: roof.done(), lit: lit.done() };
@@ -167,10 +180,13 @@ export function longTable(length: number) {
   for (let x = -length / 2 + 0.5; x < length / 2; x += 2.1) for (const z of [-0.36, 0.36]) kit.box(0.09, 0.76, 0.09, [x, 0.37, z]);
   for (let i = 0; i < Math.floor(length / 0.72); i++)
     for (const s of [1, -1]) {
-      const x = -length / 2 + 0.45 + i * 0.72 + (r() - 0.5) * 0.1, z = s * (0.82 + r() * 0.24), y = (r() - 0.5) * 0.5, c = Math.cos(y), n = Math.sin(y);
-      kit.box(0.44, 0.05, 0.42, [x, 0.45, z], [0, y, 0]).box(0.44, 0.5, 0.05, [x + n * 0.2 * s, 0.76, z + c * 0.2 * s], [0, y, 0]);
+      const x = -length / 2 + 0.45 + i * 0.72 + (r() - 0.5) * 0.14, z = s * (0.8 + r() * r() * 0.7), y = (r() - 0.5) * 0.9, c = Math.cos(y), n = Math.sin(y);
+      kit.box(0.44, 0.05, 0.42, [x, 0.45, z], [0, y, 0]).box(0.42, 0.07, 0.03, [x + n * 0.2 * s, 0.94, z + c * 0.2 * s], [0, y, 0]).box(0.4, 0.05, 0.03, [x + n * 0.2 * s, 0.76, z + c * 0.2 * s], [0, y, 0]);
+      for (const e of [-0.19, 0.19]) kit.box(0.035, 0.55, 0.035, [x + n * 0.2 * s + e * c, 0.7, z + c * 0.2 * s - e * n]);
       for (const [a, b] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]]) kit.box(0.045, 0.45, 0.045, [x + a, 0.22, z + b]);
     }
+  kit.dressed().box(length - 0.7, 0.012, 0.44, [0, 0.793, 0]).box(0.012, 0.2, 0.44, [length / 2 - 0.02, 0.7, 0]); // a linen runner, then plates and cups
+  for (let i = 0; i < length * 1.6; i++) kit.add(new CylinderGeometry(0.125, 0.09, 0.02, 12), [(r() - 0.5) * (length - 0.6), 0.8, (r() > 0.5 ? 1 : -1) * 0.33]);
   for (let i = 0; i < length * 2.2; i++) kit.add(new CylinderGeometry(0.05 + r() * 0.08, 0.05 + r() * 0.06, 0.05 + r() * 0.24, 7), [(r() - 0.5) * (length - 0.5), 0.87, (r() - 0.5) * 0.7]);
   return kit.done();
 }
@@ -187,65 +203,151 @@ export function rope(a: V3, b: V3, sag: number, lamps: number, seed: number) {
   return { cord: cord.done(), bulbs };
 }
 
-// A person, 1.72 m, to keep the scale honest
-export function figure() {
-  return new Kit()
-    .add(new CylinderGeometry(0.15, 0.25, 0.92, 8), [0, 0.98, 0]).add(new CylinderGeometry(0.09, 0.08, 0.6, 6), [-0.09, 0.3, 0]).add(new CylinderGeometry(0.09, 0.08, 0.6, 6), [0.09, 0.3, 0])
-    .add(new SphereGeometry(0.115, 10, 8), [0, 1.6, 0.01]).add(new CylinderGeometry(0.045, 0.04, 0.6, 5), [-0.24, 1.08, 0.03], [0.1, 0, -0.16]).add(new CylinderGeometry(0.045, 0.04, 0.6, 5), [0.24, 1.08, 0.05], [0.24, 0, 0.16]).done();
+// ---- Growing things ----
+// Leaf geometry holds: position, normal, uv, color (tint x own shade). One unit tall.
+class Leaves {
+  private p: number[] = []; private n: number[] = []; private u: number[] = []; private c: number[] = []; private i: number[] = [];
+  // A strip of width w along a list of points. side is the direction of its width
+  strip(points: Vector3[], side: Vector3[], widths: number[], normal: (p: Vector3, k: number) => Vector3, uv: (k: number, s: 0 | 1) => [number, number], colour: (k: number) => V3) {
+    const base = this.p.length / 3, last = points.length - 1;
+    points.forEach((q, j) => {
+      const k = j / last;
+      for (const s of [0, 1] as const) {
+        const v = q.clone().addScaledVector(side[j] ?? side[0], (s - 0.5) * widths[j]), n = normal(v, k).normalize();
+        this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.u.push(...uv(k, s)); this.c.push(...colour(k));
+      }
+      if (j < last) { const a = base + j * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    });
+  }
+  done() {
+    const g = new BufferGeometry();
+    for (const [name, a, size] of [["position", this.p, 3], ["normal", this.n, 3], ["uv", this.u, 2], ["color", this.c, 3]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(a), size));
+    g.setIndex(this.i);
+    return g;
+  }
+}
+export type Tree = { wood: BufferGeometry; leaf: BufferGeometry };
+const UP = new Vector3(0, 1, 0);
+
+// Fir: whorls of real boughs that droop with age. Foliage picture: boughs in the top row, leaf clusters below
+export function fir(seed: number, whorls: number, width: number): Tree {
+  const r = rng(seed * 733), leaf = new Leaves(), lean = (r() - 0.5) * 0.04, start = 0.05 + r() * 0.1, bare = r() * 6.28;
+  const trunk = new CatmullRomCurve3([new Vector3(0, -0.02, 0), new Vector3(lean * 0.3, 0.45, 0), new Vector3(lean, 0.99, 0)]);
+  const wood = new TubeGeometry(trunk, 8, 0.011, 6), wp = wood.attributes.position;
+  for (let i = 0; i < wp.count; i++) { const y = clamp(wp.getY(i)), c = trunk.getPoint(clamp(y)); wp.setX(i, c.x + (wp.getX(i) - c.x) * (1.25 - y * 1.15)); wp.setZ(i, wp.getZ(i) * (1.25 - y * 1.15)); }
+  for (let w = 0; w < whorls; w++) {
+    const t = (w + r() * 0.5) / whorls, y = start + (0.985 - start) * Math.pow(t, 0.94), count = t > 0.9 ? 4 : 6 + ((r() * 2) | 0), foot = trunk.getPoint(clamp(y));
+    for (let b = 0; b < count; b++) {
+      const a = (b / count) * 6.28 + w * 1.9 + r() * 0.5, thinSide = 0.86 + 0.14 * Math.cos(a - bare), L = width * Math.pow(1 - t, 0.78) * (0.72 + r() * 0.5) * thinSide + 0.014;
+      const out = new Vector3(Math.cos(a), 0, Math.sin(a)), across = new Vector3(-out.z, 0, out.x), droop = 0.55 - t * 0.95 + (r() - 0.5) * 0.25, tile = r() > 0.5 ? 0.5 : 0, tone = 0.78 + r() * 0.4;
+      const pts = [0, 0.5, 1].map((k) => foot.clone().addScaledVector(out, L * k).addScaledVector(UP, L * (0.12 * k - droop * k * k * 0.8)));
+      for (const roll of [r() * 0.5 - 0.25, 1.05 + r() * 0.4]) {
+        const side = across.clone().multiplyScalar(Math.cos(roll)).addScaledVector(UP, Math.sin(roll));
+        leaf.strip(pts, [side], [L * 0.66, L * 0.66, L * 0.66], (p) => new Vector3(p.x - foot.x, (0.35 + t * 0.3) * L + Math.max(0, p.y - y) * 0.5, p.z - foot.z), (k, s) => [tile + 0.1 + s * 0.3, 0.505 + k * 0.46], (k) => { const q = (0.3 + 0.75 * k) * (0.6 + 0.4 * t) * tone; return [q, q, q]; });
+      }
+    }
+  }
+  const tip = trunk.getPoint(1);
+  for (const a of [0, 1.57]) leaf.strip([tip.clone().add(new Vector3(0, -0.06, 0)), tip.clone().add(new Vector3(0, 0.02, 0))], [new Vector3(Math.cos(a), 0, Math.sin(a))], [0.035, 0.035], (p) => new Vector3(p.x, 0.4, p.z), (k, s) => [0.1 + s * 0.3, 0.62 + k * 0.35], () => [1, 1, 1]);
+  return { wood, leaf: leaf.done() };
 }
 
-// ---- Trees: each species has several ages, none of them regular ----
-export function conifer(seed: number, tiers: number, sides: number) {
-  const r = rng(seed * 733), kit = new Kit(), full = 0.13 + r() * 0.07, lean = (r() - 0.5) * 0.05, start = 0.06 + r() * 0.13;
-  if (tiers > 4) kit.add(new CylinderGeometry(0.004, 0.016, 1, 5, 1, true), [lean * 0.4, 0.5, 0]); // far away, no trunk is visible
-  for (let i = 0; i < tiers; i++) {
-    const t = i / tiers, y = start + (1 - start) * Math.pow(t, 0.92), w = full * Math.pow(1 - t, 0.82) * (0.75 + r() * 0.5) + 0.006, h = ((1 - start) / tiers) * (1.7 + r() * 0.7);
-    const g = new ConeGeometry(w, h, sides, 1, true), p = g.attributes.position;
-    const push = Array.from({ length: sides }, () => 0.55 + r() * 0.8);
-    for (let v = 0; v < p.count; v++) if (p.getY(v) < 0) {
-      const k = push[v % (sides + 1) % sides];
-      p.setXYZ(v, p.getX(v) * k, p.getY(v) - w * 0.32 * k, p.getZ(v) * k);
-    }
-    g.computeVertexNormals();
-    kit.add(g, [lean * t + (r() - 0.5) * 0.01, y + h * 0.36, (r() - 0.5) * 0.01], [0, r() * 6, 0]);
-  }
-  return kit.done();
-}
-export function broadleaf(seed: number, clumps: number, detail: number) {
-  const r = rng(seed * 317), kit = new Kit(), bend = (r() - 0.5) * 0.14;
-  const fork = new Vector3(bend, 0.36, 0);
-  kit.add(new TubeGeometry(new CatmullRomCurve3([new Vector3(0, -0.02, 0), new Vector3(bend * 0.3, 0.18, 0.012), fork]), 6, 0.021, 7));
-  const limbs = 5 + Math.floor(clumps / 9);
+// Broadleaf: limbs fork twice, leaf clusters sit on the outer twigs, with sky between them
+export function oak(seed: number, limbs: number, clusters: number, size: number): Tree {
+  const r = rng(seed * 317), leaf = new Leaves(), wood: BufferGeometry[] = [], bend = (r() - 0.5) * 0.1, fork = new Vector3(bend, 0.27 + r() * 0.05, 0), heart = new Vector3(bend, 0.6, 0);
+  const limb = (pts: Vector3[], from: number, to: number, sides: number) => {
+    const c = new CatmullRomCurve3(pts), n = 7, g = new TubeGeometry(c, n, 1, sides), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = Math.floor(i / (sides + 1)) / n, q = c.getPoint(k), w = from + (to - from) * k; p.setXYZ(i, q.x + (p.getX(i) - q.x) * w, q.y + (p.getY(i) - q.y) * w, q.z + (p.getZ(i) - q.z) * w); }
+    g.deleteAttribute("uv"); g.computeVertexNormals(); wood.push(g); return c;
+  };
+  limb([new Vector3(0, -0.02, 0), new Vector3(bend * 0.2, 0.12, 0.008), fork], 0.031, 0.019, 9);
   for (let l = 0; l < limbs; l++) {
-    const a = (l / limbs) * 6.28 + r() * 0.8, reach = 0.2 + r() * 0.2, top = 0.55 + r() * 0.36 - reach * 0.35;
-    const tip = new Vector3(bend + Math.cos(a) * reach, top, Math.sin(a) * reach);
-    const limb = new CatmullRomCurve3([fork.clone().add(new Vector3(0, -0.06 + r() * 0.05, 0)), fork.clone().lerp(tip, 0.45).add(new Vector3(0, 0.05, 0)), tip]);
-    kit.add(new TubeGeometry(limb, detail ? 6 : 2, 0.0085, detail ? 5 : 3));
-    for (let i = 0; i < Math.ceil(clumps / limbs); i++) {
-      const p = limb.getPoint(0.34 + 0.7 * r()), size = 0.03 + r() * 0.045;
-      kit.add(lump(seed * 40 + l * 9 + i, detail, 0.62), [p.x + (r() - 0.5) * 0.2, p.y + (r() - 0.3) * 0.13, p.z + (r() - 0.5) * 0.2], [0, r() * 6, 0], [size * 1.3, size * (0.6 + r() * 0.25), size * 1.3]);
+    const a = (l / limbs) * 6.28 + r() * 0.7, up = l === 0 ? 1 : r(), reach = 0.13 + (1 - up) * 0.2 + r() * 0.05, tip = new Vector3(bend + Math.cos(a) * reach, 0.5 + up * 0.36, Math.sin(a) * reach);
+    const main = limb([fork.clone().add(new Vector3(0, -0.03, 0)), fork.clone().lerp(tip, 0.45).add(new Vector3((r() - 0.5) * 0.05, 0.015, (r() - 0.5) * 0.05)), tip], 0.013, 0.004, 6);
+    for (let s = 0; s < 4; s++) {
+      const p = main.getPoint(0.35 + s * 0.2), b = a + (s % 2 ? 1 : -1) * (0.7 + r() * 0.6), e = p.clone().add(new Vector3(Math.cos(b) * (0.09 + r() * 0.08), 0.03 + r() * 0.08, Math.sin(b) * (0.09 + r() * 0.08))), twig = limb([p, p.clone().lerp(e, 0.5).add(new Vector3(0, 0.012, 0)), e], 0.004, 0.0015, 4);
+      for (let i = 0; i < clusters / limbs / 4; i++) {
+        let q = twig.getPoint(0.25 + r() * 0.75).add(new Vector3((r() - 0.5) * 0.1, (r() - 0.42) * 0.09, (r() - 0.5) * 0.1));
+        if (i % 2) for (let go = 0; go < 9; go++) { // the outer skin of the crown
+          const t = r() * 6.28, v = -0.35 + r() * 1.35, h = Math.sqrt(Math.max(0, 1 - v * v)), d = 0.8 + r() * 0.24, big = 0.82 + 0.36 * noise2(Math.cos(t) * 1.6 + seed + 5, Math.sin(t) * 1.6 + v * 2 + 5);
+          q = new Vector3(bend + Math.cos(t) * h * 0.42 * d * big, 0.6 + v * 0.33 * d * big, Math.sin(t) * h * 0.42 * d * big);
+          if (noise2(q.x * 13 + seed, q.y * 13 + q.z * 9 + 20) > 0.43) break;
+        }
+        const w = size * (0.7 + r() * 0.6), out = q.clone().sub(heart), depth = clamp(Math.hypot(out.x / 0.4, out.y / 0.3, out.z / 0.4)), tone = (0.35 + 0.72 * depth) * (0.8 + r() * 0.35) * (0.72 + 0.4 * clamp((q.y - 0.4) / 0.45)), tile = r() > 0.5 ? 0.5 : 0;
+        for (let f = 0; f < 2; f++) {
+          const d = new Vector3(r() - 0.5, r() - 0.35, r() - 0.5).normalize(), side = new Vector3().crossVectors(d, new Vector3(r() - 0.5, r() - 0.5, r() - 0.5)).normalize();
+          leaf.strip([q.clone().addScaledVector(d, -w / 2), q.clone().addScaledVector(d, w / 2)], [side], [w, w], (v) => out.clone().multiplyScalar(2.2).add(v.clone().sub(q)).add(new Vector3(0, 0.12, 0)), (k, s2) => [tile + 0.03 + s2 * 0.44, 0.03 + k * 0.44], () => { const y = 0.8 + 0.5 * noise2(q.x * 9 + 3, q.y * 9 + q.z * 7 + 8); return [tone * y * 1.1, tone, tone * (1.35 - y * 0.4)]; });
+        }
+      }
     }
   }
-  return kit.done();
+  return { wood: mergeGeometries(wood)!, leaf: leaf.done() };
 }
-export function lump(seed: number, detail: number, rough: number) {
-  const ball = new IcosahedronGeometry(1, detail);
-  ball.deleteAttribute("uv"); ball.deleteAttribute("normal");
-  const g = mergeVertices(ball, 1e-3), p = g.attributes.position, v = new Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const k = 1 + (noise2(v.x * 1.7 + seed * 3.1, v.y * 1.7 + v.z * 1.3 + seed) - 0.5) * rough * 2 + (noise2(v.x * 4.2 + seed, v.z * 4.2 - v.y * 3) - 0.5) * rough * 0.7;
-    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+
+function blade(l: Leaves, r: () => number, at: Vector3, tall: number, wide: number, bend: number, turn: number, low: V3, high: V3, tint = 0, seg = 3) {
+  const d = new Vector3(Math.cos(turn), 0, Math.sin(turn)), side = new Vector3(-d.z, 0, d.x), n = d.clone().multiplyScalar(-0.5).add(new Vector3(0, 0.8, 0));
+  const pts = Array.from({ length: seg + 1 }, (_, i) => { const k = i / seg; return at.clone().addScaledVector(d, bend * tall * k * k).addScaledVector(UP, tall * k * (1 - bend * 0.28 * k)); });
+  l.strip(pts, [side], pts.map((_, i) => Math.max(0.0004, wide * (1 - Math.pow(i / seg, 1.7)))), () => n.clone(), (k) => [tint, k], (k) => low.map((v, c) => v + (high[c] - v) * k) as V3);
+}
+// Grass in tufts, one unit tall. Real grass is a mix: fresh, dry and bent
+export function tuft(seed: number, blades: number, spread: number, wide: number, seg = 3) {
+  const r = rng(seed * 97), l = new Leaves();
+  for (let i = 0; i < blades; i++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * spread, dry = r() < 0.16, k = 0.75 + r() * 0.5;
+    blade(l, r, new Vector3(Math.cos(a) * d, -0.03, Math.sin(a) * d), 0.45 + r() * 0.55, wide * (0.7 + r() * 0.6), 0.15 + r() * r() * 0.95, a + (r() - 0.5) * 2, [0.022, 0.032, 0.012], dry ? [0.21 * k, 0.17 * k, 0.09 * k] : [0.085 * k, 0.13 * k, 0.04 * k], 0.6, seg);
   }
-  g.computeVertexNormals();
-  return g;
+  return l.done();
 }
-// One reed: a curved blade, sometimes with a seed head
-export function reed(bend: number, head: boolean) {
-  const pts = Array.from({ length: 6 }, (_, i) => new Vector3(bend * Math.pow(i / 5, 2.2), i / 5, 0));
-  const kit = new Kit(), g = new TubeGeometry(new CatmullRomCurve3(pts), 5, 0.0052, 3), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = bend * Math.pow(Math.max(0, y), 2.2); p.setX(i, x + (p.getX(i) - x) * (1.3 - y)); p.setZ(i, p.getZ(i) * 0.5); }
-  kit.add(g);
-  if (head) kit.add(new CylinderGeometry(0.0105, 0.0105, 0.1, 6), [bend * 0.86, 0.95, 0], [0, 0, -bend * 1.6]);
-  return kit.done();
+// Reeds: long blades and brown heads
+export function reeds(seed: number, count: number, spread: number) {
+  const r = rng(seed * 53), l = new Leaves();
+  for (let i = 0; i < count; i++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * spread, p = new Vector3(Math.cos(a) * d, -0.05, Math.sin(a) * d), tall = 0.55 + r() * 0.45, dry = r() < 0.3;
+    blade(l, r, p, tall, 0.011 + r() * 0.007, 0.06 + r() * r() * 0.7, r() * 6.28, [0.03, 0.04, 0.016], dry ? [0.25, 0.19, 0.1] : [0.09, 0.135, 0.045], 0.4, 5);
+    if (i % 4 === 0) { // a bulrush
+      const lean = (r() - 0.5) * 0.1, top = tall * 1.02, at = (y: number) => p.clone().add(new Vector3(lean * y * y, y, lean * 0.4 * y));
+      for (const t of [0, 1.05, 2.1]) {
+        const s = new Vector3(Math.cos(t), 0, Math.sin(t)), n = new Vector3(-s.z, 0.1, s.x);
+        l.strip([at(0), at(top * 0.5), at(top + 0.05)], [s], [0.0045, 0.004, 0.0022], () => n.clone(), () => [0, 1], (k) => [0.07 + k * 0.05, 0.08 + k * 0.04, 0.035]);
+        l.strip([at(top - 0.105), at(top - 0.095), at(top - 0.02), at(top - 0.01)], [s], [0.004, 0.0145, 0.0145, 0.004], (v) => v.clone().sub(at(v.y - p.y)).add(n.clone().multiplyScalar(0.01)), () => [0, 1], () => [0.075, 0.036, 0.016]);
+      }
+    }
+  }
+  return l.done();
+}
+// Lupin: a spike of small two-lipped flowers above fingered leaves. Petals take the instance colour
+export function lupin(seed: number) {
+  const r = rng(seed * 41), l = new Leaves(), lean = (r() - 0.5) * 0.12, at = (y: number) => new Vector3(lean * y * y, y, lean * 0.5 * y * y);
+  for (const t of [0, 1.57]) { const s = new Vector3(Math.cos(t), 0, Math.sin(t)); l.strip([at(-0.05), at(0.45), at(0.98)], [s], [0.014, 0.012, 0.004], () => new Vector3(-s.z, 0.2, s.x), () => [0, 1], () => [0.07, 0.1, 0.035]); }
+  for (let i = 0; i < 118; i++) {
+    const t = Math.pow(i / 118, 0.9), y = 0.42 + t * 0.55, a = i * 2.399 + r() * 0.2, size = 0.044 * (1 - Math.pow(t, 2.4) * 0.8), hang = 0.25 - t * 1.3, out = new Vector3(Math.cos(a), 0, Math.sin(a)), side = new Vector3(-out.z, 0, out.x), p = at(y).addScaledVector(out, 0.008), k = (0.72 + r() * 0.4) * (t > 0.88 ? 0.6 : 1);
+    const bud = clamp((t - 0.78) / 0.2) * 0.85, mixed = (v: number): V3 => [v * (1 - bud * 0.86), v * (1 - bud * 0.8), v * (1 - bud * 0.93)];
+    const mid = p.clone().addScaledVector(out, size * 0.75).addScaledVector(UP, -hang * size * 0.4), tip = p.clone().addScaledVector(out, size * 1.15).addScaledVector(UP, -hang * size - size * 0.35);
+    l.strip([p, mid, tip], [side], [size * 0.35, size * 1.05, size * 0.4], () => out.clone().add(new Vector3(0, 0.6, 0)), () => [1 - bud, 1], (q) => mixed(k * (0.7 + q * 0.4)));
+    l.strip([p, p.clone().addScaledVector(out, size * 0.55).addScaledVector(UP, size * 0.75)], [side], [size * 0.4, size * 0.85], () => out.clone().add(new Vector3(0, -0.2, 0)), () => [(1 - bud) * 0.8, 1], (q) => mixed(k * (0.75 + q * 0.55)));
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = r() * 6.28, y = 0.08 + r() * 0.27, reach = 0.09 + r() * 0.1, hub = new Vector3(Math.cos(a) * reach, y + 0.07, Math.sin(a) * reach);
+    l.strip([at(y * 0.7), hub], [new Vector3(-Math.sin(a), 0, Math.cos(a))], [0.006, 0.004], () => UP.clone(), () => [0, 1], () => [0.06, 0.09, 0.03]);
+    for (let f = 0; f < 8; f++) blade(l, r, hub, 0.055 + r() * 0.03, 0.021, 1.9, (f / 8) * 6.28 + a, [0.05, 0.095, 0.035], [0.075, 0.14, 0.05], 0, 2);
+  }
+  return l.done();
+}
+// Daisy: a small white flower on a thin stem
+export function daisy(seed: number) {
+  const r = rng(seed * 23), l = new Leaves(), top = new Vector3((r() - 0.5) * 0.2, 0.93, (r() - 0.5) * 0.2), face = new Vector3((r() - 0.5) * 1.5, 0.75 + r() * 0.5, 0.1 + r() * 0.8).normalize(), x = new Vector3().crossVectors(face, new Vector3(1, 0, 0)).normalize(), z = new Vector3().crossVectors(face, x);
+  l.strip([new Vector3(0, -0.05, 0), top], [new Vector3(1, 0, 0)], [0.016, 0.012], () => new Vector3(0, 0.3, 1), () => [0, 1], () => [0.06, 0.1, 0.035]);
+  for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28 + r() * 0.12, d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a)), s = new Vector3().crossVectors(d, face); l.strip([top.clone().addScaledVector(d, 0.03), top.clone().addScaledVector(d, 0.11), top.clone().addScaledVector(d, 0.17).addScaledVector(face, -0.02)], [s], [0.026, 0.05, 0.022], () => face.clone(), () => [0, 1], () => [0.46, 0.46, 0.47]); }
+  for (const a of [0, 1.05, 2.1]) { const d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a)), s = new Vector3().crossVectors(d, face); l.strip([top.clone().addScaledVector(d, -0.042).addScaledVector(face, 0.012), top.clone().addScaledVector(d, 0.042).addScaledVector(face, 0.012)], [s], [0.05, 0.05], () => face.clone(), () => [0, 1], () => [0.4, 0.24, 0.03]); }
+  return l.done();
+}
+// Scanned stones (scripts/world/assets.mjs)
+export type Stone = { p: number[]; n: number[]; u: number[]; i: number[]; low: number[] };
+export function stone(s: Stone, small = false) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(Float32Array.from(s.p, (v) => v / 4096), 3));
+  g.setAttribute("normal", new BufferAttribute(Float32Array.from(s.n, (v) => v / 127), 3));
+  g.setAttribute("uv", new BufferAttribute(Float32Array.from(s.u, (v, i) => (i % 2 ? 1 - v / 512 : v / 1024)), 2));
+  g.setIndex(small ? s.low : s.i);
+  return g;
 }

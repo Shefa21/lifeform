@@ -2,6 +2,7 @@
 // Water level is y = 0. Nothing here depends on entries.
 import { BufferAttribute, BufferGeometry } from "three";
 
+
 export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -65,6 +66,9 @@ function ridged(x: number, y: number, octaves: number) {
   return sum;
 }
 
+// The carved mountains are stored as images: angle across, distance down (see scripts/world/land.mjs)
+export const FAN = { near: 200, far: 5150, half: 1, bend: 1.25, low: -10, span: 2000, columns: 640, rows: 420 };
+
 // ---- The lake ----
 // Walked anticlockwise from the viewer's right. The two shores pinch together near z = -195, where the bridge crosses.
 export const SHORE: [number, number][] = [
@@ -100,6 +104,8 @@ export function height(x: number, z: number) {
   if (d < 0) return Math.max(-5, d * 0.32) - 0.05;
   let bank = (0.42 + 0.63 * smooth(9, 60, near)) * smooth(0, 5.5, d) + Math.min(d, 260) * 0.028 + (noise2(x * 0.09, z * 0.09) - 0.4) * 1.6 * smooth(3, 26, d) * smooth(8, 30, near);
   bank += (noise2(x * 0.7, z * 0.7) - 0.5) * 0.22;
+  // The ground for the long table is low and nearly flat, so that you look across it
+  bank += (0.62 + 0.1 * noise2(x * 0.6, z * 0.6) - bank) * smooth(8.5, 4.8, Math.hypot(x + 6, z + 44.4)) * smooth(0, 3, d);
   // The spit under the library is built up and level
   bank += (3.1 - bank) * smooth(31, 19, Math.hypot((x - 15) * 0.82, z + 128)) * smooth(1.5, 6, d);
 
@@ -120,37 +126,55 @@ export function height(x: number, z: number) {
   return bank;
 }
 
-export const slope = (x: number, z: number, e = 2) => {
-  const h = height(x, z);
-  return Math.hypot(height(x + e, z) - h, height(x, z + e) - h) / e;
-};
+// ---- The carved ground ----
+export type Pixels = { width: number; height: number; data: Uint8ClampedArray };
+export type Ground = { at: (x: number, z: number) => number; slope: (x: number, z: number) => number; cover: (x: number, z: number, channel: 0 | 1 | 2) => number; heights: Float32Array };
 
-// A fan-shaped mesh: tight triangles at your feet, wide ones on the peaks, and none behind you.
-export function landGeometry(halfAngle: number, columns: number, rows: number) {
-  const near = Math.round(rows * 0.5), radii: number[] = [];
-  for (let i = 0; i <= near; i++) radii.push(0.4 * Math.pow(480 / 0.4, i / near));
-  for (let i = 1; i <= rows - near; i++) radii.push(480 + Math.pow(i / (rows - near), 1.25) * 4700);
-  const n = (columns + 1) * radii.length, pos = new Float32Array(n * 3);
+const across = (x: number, z: number) => (Math.atan2(x, -z) / FAN.half + 1) / 2;
+const along = (r: number) => Math.pow(clamp((r - FAN.near) / (FAN.far - FAN.near)), 1 / FAN.bend);
+
+export function readGround(h: Pixels, c: Pixels): Ground {
+  const heights = new Float32Array(FAN.columns * FAN.rows);
+  for (let i = 0; i < heights.length; i++) heights[i] = FAN.low + ((h.data[i * 4] * 256 + h.data[i * 4 + 1]) / 65535) * FAN.span;
+  const at = (x: number, z: number) => {
+    const r = Math.hypot(x, z);
+    if (r < FAN.near) return height(x, z);
+    const u = clamp(across(x, z)) * (FAN.columns - 1), v = along(r) * (FAN.rows - 1), i = Math.min(u | 0, FAN.columns - 2), j = Math.min(v | 0, FAN.rows - 2), k = j * FAN.columns + i, a = u - i, b = v - j;
+    return (heights[k] * (1 - a) + heights[k + 1] * a) * (1 - b) + (heights[k + FAN.columns] * (1 - a) + heights[k + FAN.columns + 1] * a) * b;
+  };
+  const slope = (x: number, z: number) => { const e = Math.hypot(x, z) < FAN.near ? 2 : 8, y = at(x, z); return Math.hypot(at(x + e, z) - y, at(x, z + e) - y) / e; };
+  const cover = (x: number, z: number, channel: 0 | 1 | 2) => c.data[(Math.round(along(Math.hypot(x, z)) * (c.height - 1)) * c.width + Math.round(clamp(across(x, z)) * (c.width - 1))) * 4 + channel] / 255;
+  return { at, slope, cover, heights };
+}
+
+// A fan-shaped mesh: tight triangles at your feet, wide ones on the peaks, none behind you or hidden behind a ridge.
+export function landGeometry(ground: Ground, halfAngle: number, nearRows: number, step: number) {
+  const first = Math.max(0, Math.floor(((1 - halfAngle / FAN.half) / 2) * (FAN.columns - 1))), columns = FAN.columns - 1 - 2 * first, radii: number[] = [], rowOf: number[] = [];
+  for (let i = 0; i < nearRows; i++) { radii.push(0.4 * Math.pow(FAN.near / 0.4, i / nearRows)); rowOf.push(-1); }
+  for (let j = 0; j < FAN.rows; j += step) { radii.push(FAN.near + (FAN.far - FAN.near) * Math.pow(j / (FAN.rows - 1), FAN.bend)); rowOf.push(j); }
+  const w = columns + 1, n = w * radii.length, pos = new Float32Array(n * 3), fan = new Float32Array(n * 2), rise = new Float32Array(n);
   let p = 0;
-  for (const r of radii) {
-    // Up close the fan opens wider, so its edge is never in view
-    const a = halfAngle + (Math.PI * 0.62 - Math.min(halfAngle, Math.PI * 0.6)) * smooth(60, 4, r);
-    for (let c = 0; c <= columns; c++) {
-      const t = -a + (2 * a * c) / columns, x = Math.sin(t) * r, z = -Math.cos(t) * r;
-      pos[p++] = x; pos[p++] = height(x, z); pos[p++] = z;
+  radii.forEach((r, i) => {
+    const wider = smooth(60, 4, r); // up close the fan opens, so its edge is never in view
+    for (let c = 0; c < w; c++, p++) {
+      const u = (c + first) / (FAN.columns - 1), t = (u * 2 - 1) * (FAN.half + (Math.PI * 0.62 / (columns / (FAN.columns - 1)) - FAN.half) * wider), x = Math.sin(t) * r, z = -Math.cos(t) * r;
+      const y = rowOf[i] < 0 ? height(x, z) : ground.heights[rowOf[i] * FAN.columns + c + first];
+      pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1)], p * 2); rise[p] = (y - 1.55) / r;
     }
-  }
-  const index = new Uint32Array(columns * (radii.length - 1) * 6);
-  let q = 0;
-  for (let i = 0; i < radii.length - 1; i++)
+  });
+  const index: number[] = [], top = new Float32Array(w).fill(-9);
+  for (let i = 0; i < radii.length - 1; i++) {
     for (let c = 0; c < columns; c++) {
-      const a = i * (columns + 1) + c, b = a + 1, e = a + columns + 1, f = e + 1;
-      index.set([a, b, e, b, f, e], q);
-      q += 6;
+      const a = i * w + c, b = a + 1, e = a + w, f = e + 1;
+      if (radii[i] > 150 && Math.max(rise[a], rise[b], rise[e], rise[f]) < Math.min(top[c], top[c + 1]) - 0.012) continue;
+      index.push(a, b, e, b, f, e);
     }
+    for (let c = 0; c < w; c++) top[c] = Math.max(top[c], rise[i * w + c]);
+  }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(pos, 3));
-  g.setIndex(new BufferAttribute(index, 1));
+  g.setAttribute("fan", new BufferAttribute(fan, 2));
+  g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
   g.computeVertexNormals();
   return g;
 }
