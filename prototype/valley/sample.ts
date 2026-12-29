@@ -1,6 +1,6 @@
 // Made-up entries, for judging the valley empty, half-built and full. None of it is real.
 import { rng } from "../../src/world/terrain";
-import { build, STARTING, type Category, type Entry, type PlaceId } from "../../src/world/town";
+import { build, fogOf, STARTING, type Category, type Entry, type PlaceId } from "../../src/world/town";
 
 export const categories: Category[] = Object.entries(STARTING).map(([name, s], i) => ({ id: `c${i}`, name, ...s, weeklyTarget: name === "Social media" ? 210 : null }));
 // name, times a week, usual minutes, sentences
@@ -30,11 +30,12 @@ export function sample(from: string, to: string, times = 1) {
       entries.push({ id: `e${entries.length}`, date: new Date(day).toISOString().slice(0, 10), text: words[Math.floor(r() * words.length)], minutes: r() < 0.14 ? null : Math.max(5, Math.round((usual * (0.4 + r() * 1.3)) / 5) * 5), categoryId: c.id, goal: r() < 0.5 ? (GOALS[name] ?? null) : null, piece });
     }
   }
-  return build(entries, categories, reach, to);
+  const social = entries.filter((e) => e.categoryId === categories.find((c) => c.kind === "less")!.id && e.date.slice(0, 7) === to.slice(0, 7));
+  return build(entries, categories, reach, fogOf([{ minutes: social.reduce((n, e) => n + (e.minutes ?? 0), 0), withoutMinutes: social.filter((e) => e.minutes === null).length, weeklyTarget: 210 }], to));
 }
 export const towns = {
-  empty: () => build([], categories, {}, "2027-01-01"),
-  one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, "2027-01-01"); },
+  empty: () => build([], categories, {}, 0),
+  one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, 0); },
   half: () => sample("2027-01-01", "2027-06-30"),
   full: () => sample("2027-01-01", "2027-12-31"),
   heavy: () => sample("2027-01-01", "2027-12-31", 2.6),

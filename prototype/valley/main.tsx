@@ -13,7 +13,7 @@ const YEARS: [Year, string][] = [["empty", "Empty"], ["half", "Half a year"], ["
 
 const expose = (travel: unknown) => { Object.assign(window, { travel }); };
 function Page() {
-  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "heavy") ?? "full"), [town, setTown] = useState(() => towns[year]()), [note, setNote] = useState("");
+  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "heavy") ?? "full"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState("");
   return (
     <>
       <World town={town} base="./world/" look={look} tier={tier} onEdit={() => { setNote("In the app, this opens the entry to edit. These entries are made up."); setTimeout(() => setNote(""), 5000); }} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />

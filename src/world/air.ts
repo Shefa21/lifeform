@@ -58,7 +58,7 @@ vec3 airAt(vec3 c, vec3 p){
   }
   float low = min(L, 330.) * .0046 * through(y0 / 7., y1 / 7.) * smoothstep(.4, .88, n1) * 2.6 * smoothstep(20., 130., L);
   float band = min(L, 1500.) * (.0026 * sheet(y0, y1, 26., 8.) + .0019 * sheet(y0, y1, 118., 20.)) * smoothstep(.4, .7, n2) * 2.4 * smoothstep(120., 420., L);
-  float thick = uThick * L * (.02 * through(y0 / 40., y1 / 40.) + .004) * (.6 + n1 * .8);
+  float thick = uThick * (1. + 1.7 * uThick * uThick) * L * (.02 * through(y0 / 40., y1 / 40.) + .004) * (.6 + n1 * .8);
   vec3 hazeCol = mix(uHazeCool, uHazeWarm, glow), mistCol = hazeCol * 1.3 + .012;
   c = mix(hazeCol, c, exp(-haze));
   c = mix(mistCol, c, exp(-low - band - thick));

@@ -307,6 +307,13 @@ function Places({ kit, town, travel, grey, indoors }: { kit: Kit; town: Built; t
 }
 const SKIP: PlaceId[] = ["library"];
 
+/** This month's fog. It gathers slowly, and thins as soon as the month does. */
+function Fog({ town, still }: { town: Built; still: boolean }) {
+  const first = useRef(true);
+  useFrame((_, dt) => { const now = air.uThick.value; air.uThick.value = first.current || still ? town.fog : now + (town.fog - now) * Math.min(1, dt * 0.8); first.current = false; });
+  return null;
+}
+
 /** Within the library the valley outside is not drawn at all: the old glass only lets the evening through. */
 function useIndoors() {
   const [indoors, set] = useState(false), camera = useThree((s) => s.camera);
@@ -381,6 +388,7 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
   return (
     <Away.Provider value={away}>
       <Light q={q} town={town} />
+      <Fog town={town} still={travel.still} />
       <group visible={!indoors}>
       <mesh material={sky} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
       <mesh geometry={mesh.home} material={material} receiveShadow frustumCulled={false} visible={!away} />

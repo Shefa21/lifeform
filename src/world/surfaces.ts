@@ -143,7 +143,10 @@ export const dome = (sky: Texture) => new ShaderMaterial({
     void main(){ vec3 n = normalize(d); float across = degrees(atan(n.x, -n.z)) / 112. + .5; vec2 u = vec2(1. - abs(mod(across, 2.) - 1.), degrees(asin(clamp(n.y, 0., 1.))) / 72.);
       vec3 t = pow(texture2D(uDome, clamp(u, .002, .998)).rgb, vec3(2.2)), c = t / max(1. - t, .02);
       float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, .86), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.1, .95, .86), vec3(.4, .55, .72), smoothstep(.02, .42, n.y)) * uSky * 1.25;
-      gl_FragColor = vec4(mix(c, uHazeCool * 1.1, clamp(uThick * 1.4, 0., 1.)), 1.); }`,
+      // The same fog as on the ground, thinner straight up
+      float glow = max(dot(normalize(vec3(n.x, 0., n.z)), uGlowDir), 0.); glow *= glow * exp(-max(n.y, 0.) * 2.5);
+      c = mix(mix(uHazeCool, uHazeWarm, glow) * 1.3 + .012, c, exp(-uThick * (1. + 1.7 * uThick * uThick) * 5. / (max(n.y, 0.) * 6. + .35)));
+      gl_FragColor = vec4(c, 1.); }`,
 });
 
 function depths(x0: number, z0: number, w: number, d: number, nx: number, nz: number) {

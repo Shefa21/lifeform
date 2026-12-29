@@ -86,7 +86,7 @@ describe("where pieces stand", () => {
 describe("travelling", () => {
   const cats: Category[] = [{ id: "s", name: "Studying", place: "library", kind: "notice", weeklyTarget: null }, { id: "w", name: "Walking", place: "path", kind: "notice", weeklyTarget: null }];
   const entries: Entry[] = Array.from({ length: 60 }, (_, i) => ({ id: `e${i}`, date: "2027-01-02", text: "Made up", minutes: 30, categoryId: i % 2 ? "s" : "w", goal: null, piece: i >> 1 }));
-  const town = build(entries, cats, {}, "2027-01-31");
+  const town = build(entries, cats, {}, 0);
   const walk = (t: Travel, seconds = 12) => { let last = t.step(0), most = 0; for (let k = 0; k < seconds * 60; k++) { const now = t.step(1 / 60); most = Math.max(most, apart(now.eye, last.eye)); last = now; } return { eye: last.eye, most }; };
 
   it("goes in step by step, and one tap returns to the whole valley", () => {
@@ -115,14 +115,14 @@ describe("travelling", () => {
   it("stays put when another entry changes, and steps back when this one is deleted", () => {
     const t = new Travel(home, town), [a, b] = town.places.path!.pieces;
     t.go("path"); walk(t); t.open(b); walk(t);
-    t.refresh(build(entries.filter((e) => e.id !== a.id), cats, { path: 30 }, "2027-01-31")); expect(t.entry?.id).toBe(b.id);
-    t.refresh(build(entries.filter((e) => e.id !== b.id), cats, { path: 30 }, "2027-01-31")); expect([t.stop, t.entry]).toEqual(["place", null]);
+    t.refresh(build(entries.filter((e) => e.id !== a.id), cats, { path: 30 }, 0)); expect(t.entry?.id).toBe(b.id);
+    t.refresh(build(entries.filter((e) => e.id !== b.id), cats, { path: 30 }, 0)); expect([t.stop, t.entry]).toEqual(["place", null]);
   });
 });
 
 it("zooming by hand finishes the way it was going", () => {
   const cats: Category[] = [{ id: "s", name: "Studying", place: "library", kind: "notice", weeklyTarget: null }];
-  const t = new Travel(home, build([{ id: "a", date: "2027-01-01", text: "Made up", minutes: null, categoryId: "s", goal: null, piece: 0 }], cats, {}, "2027-01-02"));
+  const t = new Travel(home, build([{ id: "a", date: "2027-01-01", text: "Made up", minutes: null, categoryId: "s", goal: null, piece: 0 }], cats, {}, 0));
   t.zoom(0.34, "library"); t.rest(true); expect(t.target).toBeCloseTo(0.34);
   t.zoom(0.34); t.rest(true); expect([t.target, t.stop]).toEqual([1, "place"]);
   t.zoom(-0.34); t.zoom(-0.34); t.rest(false); expect(t.target).toBe(0);

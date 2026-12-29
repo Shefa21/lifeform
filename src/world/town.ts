@@ -39,26 +39,23 @@ export type Town = { places: Partial<Record<PlaceId, Built>>; fog: number };
 /** 0 to 1. No minutes is the smallest piece, and three hours or more is the largest. */
 export const sizeOf = (minutes: number | null) => (minutes === null ? 0 : Math.min(1, 0.12 + 0.88 * Math.sqrt(Math.max(0, minutes) / 180)));
 
+/** One "Less" category this month, up to today. Counted by the database (`world_data`), never here. */
+export type LessMonth = { minutes: number; withoutMinutes: number; weeklyTarget: number | null };
+
 /**
  * This month's fog, 0 to 1, from the minutes in every "Less" category.
  * With a weekly target, half of the fog means exactly the target. Without one, half means 30 minutes a day.
  * A day without entries adds nothing. An entry without minutes adds one thin wisp, not a guessed time.
  */
-export function fogOf(entries: Entry[], categories: Category[], today: string) {
-  const month = today.slice(0, 7), days = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
+export function fogOf(months: LessMonth[], today: string) {
+  const days = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
   let clear = 1;
-  for (const c of categories) {
-    if (c.kind !== "less") continue;
-    const mine = entries.filter((e) => e.categoryId === c.id && e.date.startsWith(month) && e.date <= today);
-    const minutes = mine.reduce((sum, e) => sum + (e.minutes ?? 0), 0), wisps = mine.filter((e) => e.minutes === null).length;
-    const half = Math.max(1, ((c.weeklyTarget ?? 210) * days) / 7);
-    clear *= Math.pow(0.5, minutes / half) * Math.pow(0.995, wisps);
-  }
+  for (const m of months) clear *= Math.pow(0.5, m.minutes / Math.max(1, ((m.weeklyTarget ?? 210) * days) / 7)) * Math.pow(0.995, m.withoutMinutes);
   return 1 - clear;
 }
 
 /** `reach`: how many spots each place has ever given out. It decides how large the building is, so deleting an entry never shrinks it. */
-export function build(entries: Entry[], categories: Category[], reach: Partial<Record<PlaceId, number>>, today: string): Town {
+export function build(entries: Entry[], categories: Category[], reach: Partial<Record<PlaceId, number>>, fog: number): Town {
   const places: Town["places"] = {}, placeOf = new Map(categories.map((c) => [c.id, c.place]));
   for (const e of entries) {
     const id = placeOf.get(e.categoryId);
@@ -68,7 +65,7 @@ export function build(entries: Entry[], categories: Category[], reach: Partial<R
     p.reach = Math.max(p.reach, e.piece + 1);
   }
   for (const p of Object.values(places)) p.pieces.sort((a, b) => a.piece! - b.piece!);
-  return { places, fog: fogOf(entries, categories, today) };
+  return { places, fog };
 }
 
 /** Which size a building has grown to. */

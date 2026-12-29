@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(deleteUsers);
 
-const tables = ["profiles", "categories", "goals", "goal_changes", "activities"] as const;
+const tables = ["profiles", "categories", "goals", "goal_changes", "activities", "world_places", "world_pieces"] as const;
 
 describe("user A and user B", () => {
   it.each(tables)("%s: B has rows, and A sees none of them", async (table) => {
