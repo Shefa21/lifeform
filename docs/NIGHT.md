@@ -20,6 +20,8 @@ Nothing was merged to `main`, deployed or pushed. The live database and your acc
 ## What I did not test
 - Any real phone. All sizes were imitated on this laptop.
 - Reduced motion, by eye.
+- The valley choosing its own quality level in a normal, visible window. Each level was tested by setting it by hand.
+- The daily log at laptop size, beyond a look at the sign-in page. It was tested at phone size.
 - Real reset emails, the iPhone share sheet, and a real mobile network.
 - Two devices saving at the same instant on real Postgres. The test database handles one request at a time.
 - The database change on the live project.
