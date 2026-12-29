@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { parsePeriod } from "@/lib/periods";
+import { buildStory, categoryFact, type Screen, type Wrapped } from "@/lib/story";
+import { monthCombinations, paints } from "@/lib/story-colours";
+
+const empty: Wrapped = {
+  activities: 1, days: 1, minutes: 0, without_minutes: 1,
+  categories: [{ name: "Family", minutes: 0, times: 1, without_minutes: 1 }],
+  goals: [], previous: null, longest: null, most_frequent: null, top_category: null, months: [], fullest_month: null,
+};
+const say = (s: Screen) => (s.kind === "fact" ? [s.before, s.big, s.after].filter(Boolean).join(" ") : s.kind);
+const cat = (name: string, minutes: number, times = 1, without_minutes = 0) => categoryFact({ name, minutes, times, without_minutes });
+const month = parsePeriod("2027-01")!;
+
+describe("Wrapped wording", () => {
+  it("says it the way people do", () => {
+    expect(say(cat("Studying", 840))).toBe("You spent 14 hours studying");
+    expect(say(cat("Walking", 320))).toBe("You walked for 320 minutes");
+    expect(say(cat("Friends", 540))).toBe("You spent 9 hours with friends");
+    expect(say(cat("Social media", 660))).toBe("You spent 11 hours on social media");
+    expect(say(cat("রান্না", 90))).toBe("You spent 1 hour 30 minutes on রান্না");
+  });
+  it("counts activities without minutes as times", () => {
+    expect(say(cat("Family", 0, 3, 3))).toBe("You logged Family 3 times");
+    expect(cat("Studying", 60, 3, 2)).toMatchObject({ note: "And twice without minutes." });
+  });
+});
+
+describe("Wrapped screens", () => {
+  it("skips every screen without enough data", () => {
+    expect(buildStory(month, empty).map(say)).toEqual(["cover", "You logged 1 activity", "You logged Family once", "end"]);
+  });
+  it("tells a full month, and compares without judging", () => {
+    const w: Wrapped = {
+      ...empty, activities: 7, days: 4, minutes: 265, without_minutes: 2, top_category: "Studying",
+      categories: [{ name: "Studying", minutes: 165, times: 2, without_minutes: 0 }, { name: "Walking", minutes: 100, times: 3, without_minutes: 0 }],
+      goals: [{ id: "1", name: "Paper", starting_point: "Outline", target: null, minutes: 165, times: 2, without_minutes: 0, status_then: null, status_now: "active" }],
+      previous: { activities: 2, minutes: 300, change: -35, categories: [{ name: "Reading", minutes: 0, previous_minutes: 60, change: -60 }] },
+      longest: { text: "Write", minutes: 120, local_date: "2027-01-01" },
+    };
+    const screens = buildStory(month, w);
+    expect(screens.map(say)).toEqual([
+      "cover", "You logged 4 hours 25 minutes", "You spent 2 hours 45 minutes studying", "You walked for 100 minutes", "bars",
+      "2 hours 45 minutes went toward Paper", "You logged 35 minutes less than in December", "changes",
+      "Your longest single activity was 2 hours Write, on January 1", "end",
+    ]);
+    expect(screens[1]).toMatchObject({ note: "2 activities had no minutes, so they aren't in this time." });
+  });
+  it("adds months, and goals then and now, to half-years and years", () => {
+    const w: Wrapped = {
+      ...empty, minutes: 90, top_category: "Reading",
+      months: [{ month: "2027-01-01", minutes: 60, times: 1, top_category_minutes: 60 }, { month: "2027-02-01", minutes: 30, times: 1, top_category_minutes: 0 }],
+      fullest_month: { month: "2027-01-01", minutes: 60 },
+      goals: [{ id: "1", name: "Swim", starting_point: "Can float", target: null, minutes: 0, times: 0, without_minutes: 0, status_then: "active", status_now: "let_go" }],
+    };
+    const screens = buildStory(parsePeriod("2027-h1")!, w);
+    expect(screens.filter((s) => s.kind === "bars").map((s) => s.title)).toEqual(["Month by month", "Reading, month by month"]);
+    expect(screens.find((s) => s.kind === "goal")).toEqual({ kind: "goal", name: "Swim", then: "Can float", now: "Let go. Nothing logged in this time.", target: null });
+  });
+});
+
+describe("Wrapped colours", () => {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  it.each(Object.entries(paints))("%s: text and bars are readable", (_, p) => {
+    expect(contrast(p.ground, p.text)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(p.ground, p.mark)).toBeGreaterThanOrEqual(3);
+  });
+  it("gives each month its own combination", () => {
+    expect(new Set(monthCombinations.map(String)).size).toBe(12);
+    for (const c of monthCombinations) expect(new Set(c).size).toBe(3);
+  });
+});

@@ -41,4 +41,5 @@ Use current stable versions and check official docs. Ask before adding another d
 - Migrations live in `supabase/migrations`. Never edit one that has been applied. After January 1, 2027: try it on a separate database first, export, and ask
 - Live: https://lifeform-kappa.vercel.app. Every push to `main` deploys. Vercel needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, never the secret key
 - Sign-in settings: `supabase/config.jsonc`. Preview with `npx supabase config diff --remote`, apply with `npx supabase config push`
+- `node scripts/sample-data.mjs`: refills the sample account (`sample@example.com`, password in `.env.local`). It can open every Wrapped early. Refuses to run from January 1, 2027
 - Export: Settings, "Export everything" (`/api/export`)

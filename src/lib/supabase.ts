@@ -40,7 +40,9 @@ export const getUser = cache(async () => {
   const supabase = await getSupabase();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
-  return claims ? { id: claims.sub, email: String(claims.email ?? "") } : null;
+  if (!claims) return null;
+  // Only the admin key can set app_metadata. The sample account uses it to open every Wrapped early.
+  return { id: claims.sub, email: String(claims.email ?? ""), preview: claims.app_metadata?.preview === true };
 });
 
 /** For pages: the signed-in user with their settings, or off to sign-in. */

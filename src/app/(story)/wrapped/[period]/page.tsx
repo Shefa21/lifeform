@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Story } from "@/components/story";
+import { formatDate, localDate } from "@/lib/dates";
+import { must } from "@/lib/must";
+import { isOpen, parsePeriod } from "@/lib/periods";
+import { buildStory, wrappedSchema } from "@/lib/story";
+import { paintsFor } from "@/lib/story-colours";
+import { requireUser } from "@/lib/supabase";
+
+export const metadata: Metadata = { title: "Wrapped" };
+
+export default async function StoryPage({ params }: PageProps<"/wrapped/[period]">) {
+  const period = parsePeriod((await params).period);
+  const { supabase, timeZone, preview } = await requireUser();
+  if (!period) notFound();
+  const closed = !preview && !isOpen(period, localDate(new Date(), timeZone));
+  const wrapped = closed
+    ? null
+    : wrappedSchema.parse(
+        must(
+          await supabase.rpc("wrapped", {
+            start_date: period.start,
+            end_date: period.end,
+            previous_start: period.previousStart,
+            previous_end: period.previousEnd,
+          }),
+        ),
+      );
+
+  if (!wrapped || wrapped.activities === 0) {
+    return (
+      <main className="mx-auto max-w-xl space-y-4 px-5 pt-16">
+        <h1>{period.title}</h1>
+        <p>{closed ? `Opens on ${formatDate(period.end)}.` : "Nothing was logged in this time."}</p>
+        <Link href="/wrapped" className="button-quiet">Back to Wrapped</Link>
+      </main>
+    );
+  }
+  return <Story screens={buildStory(period, wrapped)} paints={paintsFor(period)} title={period.title} />;
+}

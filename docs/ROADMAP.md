@@ -8,7 +8,7 @@
 
 One step at a time. After each: run the tests, deploy, list what is unfinished, and wait for the user's OK.
 
-### Step 1: Log and goals (Wednesday 30) (CURRENT STEP)
+### Step 1: Log and goals (Wednesday 30) (DONE)
 - Sign up, sign in, sign out, forgot password, with user isolation tested
 - Add, edit and delete activities, for today or any past day
 - Between midnight and 4 AM, Add asks "Today or yesterday?"
@@ -21,7 +21,7 @@ One step at a time. After each: run the tests, deploy, list what is unfinished, 
 
 **Finished when:** I can log a real day on my phone, a new activity shows on its goal page with the right total, and "Forgot password" works on the live site.
 
-### Step 2: Wrapped (Thursday 31, morning)
+### Step 2: Wrapped (Thursday 31, morning) (CURRENT STEP)
 - Monthly first, then half-year and yearly. All use one feature with a start and end date
 - Queries and tests for every number first, then the story screens
 - Activities without minutes are counted as times
