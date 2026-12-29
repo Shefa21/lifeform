@@ -9,7 +9,13 @@ try {
 const url = process.env.SUPABASE_URL;
 const publishable = process.env.SUPABASE_PUBLISHABLE_KEY;
 const secret = process.env.TEST_SUPABASE_SECRET_KEY;
-if (!url || !publishable || !secret) throw new Error("Database tests need the TEST project's keys in .env.local. See .env.example.");
+if (!url || !publishable || !secret) throw new Error("Database tests need the keys in .env.local. See .env.example.");
+
+const host = new URL(url).hostname;
+const isLocal = host === "localhost" || host === "127.0.0.1";
+if (!isLocal && Date.now() >= Date.parse("2026-12-31T18:00:00Z")) {
+  throw new Error("This project now holds real data. Run database tests on a separate database.");
+}
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, secret, options);

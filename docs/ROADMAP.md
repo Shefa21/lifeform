@@ -51,7 +51,7 @@ One step at a time. After each: run the tests, deploy, list what is unfinished, 
 Never cut minutes, past-day editing, user isolation or export.
 
 ### Sample data
-Lives only in a separate test account, clearly named, in the test Supabase project. It must never be added to the live project.
+Lives only in a separate test account, clearly named. It must never be added to my real account.
 
 ### Data model
 - `profiles`: time zone, world on or off
@@ -65,6 +65,7 @@ Wrapped and the world are both calculated from these tables.
 ---
 
 ## Phase 2: improve with real use (January 2027)
+- Before the first database change: set up a separate place to test (Docker or a second Supabase project)
 - Fix what annoys me in daily use
 - Automatic backups
 - By January 28: hand-check one category against my real January

@@ -34,9 +34,9 @@ Use current stable versions and check official docs. Ask before adding another d
 - Text input and fonts work for Latin and Bangla scripts.
 
 ## Commands
-- `npm run dev`: run locally against the TEST Supabase project (keys in `.env.local`, see `.env.example`)
+- `npm run dev`: run locally against the Supabase project (keys in `.env.local`, see `.env.example`)
 - `npm test`: unit tests
-- `npm run test:db`: security and query tests against the TEST project. Makes and deletes its own throwaway accounts
+- `npm run test:db`: security and query tests. Makes and deletes its own throwaway accounts. There is one Supabase project, so NEVER run this against it after January 1, 2027. Use Docker or a second project
 - `npm run typecheck`, `npm run lint`, `npm run build`
-- Migrations live in `supabase/migrations`. Never edit one that has been applied. Push to TEST first, then live
+- Migrations live in `supabase/migrations`. Never edit one that has been applied. After January 1, 2027: try it on a separate database first, export, and ask
 - Export: Settings, "Export everything" (`/api/export`)
