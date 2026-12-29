@@ -39,4 +39,6 @@ Use current stable versions and check official docs. Ask before adding another d
 - `npm run test:db`: security and query tests. Makes and deletes its own throwaway accounts. There is one Supabase project, so NEVER run this against it after January 1, 2027. Use Docker or a second project
 - `npm run typecheck`, `npm run lint`, `npm run build`
 - Migrations live in `supabase/migrations`. Never edit one that has been applied. After January 1, 2027: try it on a separate database first, export, and ask
+- Live: https://lifeform-kappa.vercel.app. Every push to `main` deploys. Vercel needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, never the secret key
+- Sign-in settings: `supabase/config.jsonc`. Preview with `npx supabase config diff --remote`, apply with `npx supabase config push`
 - Export: Settings, "Export everything" (`/api/export`)
