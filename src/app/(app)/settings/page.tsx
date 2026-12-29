@@ -17,7 +17,7 @@ export default async function SettingsPage() {
           <Link href="/settings/categories" className="button-quiet">Categories</Link>
         </div>
         <TimeZoneSelect timeZone={timeZone} zones={zones} />
-        <ExportButton />
+        <ExportButton timeZone={timeZone} />
         <SignOutButton userId={id} />
       </div>
     </div>

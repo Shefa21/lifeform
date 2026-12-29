@@ -1,5 +1,8 @@
 // Dates are plain "YYYY-MM-DD" strings in the user's own time zone.
 
+/** The database accepts nothing earlier. */
+export const FIRST_DAY = "2000-01-01";
+
 const DAY_MS = 86_400_000;
 
 function parts(now: Date, timeZone: string) {

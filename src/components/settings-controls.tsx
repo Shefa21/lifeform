@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { signOut } from "@/actions/auth";
 import { setTimeZone } from "@/actions/log";
-import { draftKey } from "./activity-form";
+import { localDate } from "@/lib/dates";
+import { forgetAllDrafts } from "@/lib/draft";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
@@ -23,7 +24,7 @@ export function TimeZoneSelect({ timeZone, zones }: { timeZone: string; zones: s
   );
 }
 
-export function ExportButton() {
+export function ExportButton({ timeZone }: { timeZone: string }) {
   const [state, setState] = useState<"idle" | "working" | "failed">("idle");
 
   async function download() {
@@ -32,7 +33,7 @@ export function ExportButton() {
       const response = await fetch("/api/export", { cache: "no-store" });
       if (!response.ok) throw new Error();
       const text = await response.text();
-      const name = `lifeform-${new Date().toISOString().slice(0, 10)}.json`;
+      const name = `lifeform-${localDate(new Date(), timeZone)}.json`;
       const file = new File([text], name, { type: "application/json" });
       // Home-screen apps on iPhone can't download, so use the share sheet ("Save to Files") there.
       if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
@@ -70,7 +71,7 @@ export function SignOutButton({ userId }: { userId: string }) {
       action={signOut}
       onSubmit={() => {
         try {
-          localStorage.removeItem(draftKey(userId));
+          forgetAllDrafts(localStorage, userId);
         } catch {}
       }}
     >

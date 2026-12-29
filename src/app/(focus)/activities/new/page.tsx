@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActivityForm } from "@/components/activity-form";
 import { getActivityChoices, getPastActivities } from "@/lib/activity-form-data";
-import { isDate, localDate } from "@/lib/dates";
+import { FIRST_DAY, isDate, localDate } from "@/lib/dates";
 import { must } from "@/lib/must";
 import { requireUser } from "@/lib/supabase";
 
@@ -22,7 +22,7 @@ export default async function NewActivityPage({ searchParams }: PageProps<"/acti
       userId={id}
       timeZone={timeZone}
       today={today}
-      date={isDate(d) && d <= today && d >= "2000-01-01" ? d : today}
+      date={isDate(d) && d <= today && d >= FIRST_DAY ? d : today}
       past={past}
       savedIds={saved.map((a) => a.id)}
     />

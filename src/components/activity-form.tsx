@@ -3,25 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deleteActivity, saveActivity } from "@/actions/log";
-import { addDays, dayName, dayPath, formatDate, localDate, needsDayQuestion } from "@/lib/dates";
+import { addDays, dayName, dayPath, FIRST_DAY, formatDate, localDate, needsDayQuestion } from "@/lib/dates";
+import { draftKey, forgetDraft, readDraft, writeDraft, type Draft } from "@/lib/draft";
 import { formatMinutes, parseMinutes } from "@/lib/minutes";
+import { NOT_DELETED } from "@/lib/result";
 import { suggest, type PastActivity } from "@/lib/suggest";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 import { useReady } from "./use-device";
 
 type Choice = { id: string; name: string };
-type Fields = {
-  id: string;
-  date: string;
-  openedAsToday: boolean;
-  text: string;
-  note: string;
-  // Undefined means "not touched", so the suggestion shows instead.
-  categoryId?: string;
-  minutes?: string;
-  goalId?: string | null;
-};
 type Props = {
   userId: string;
   timeZone: string;
@@ -36,17 +27,6 @@ type Props = {
 };
 
 const QUICK_MINUTES = [15, 30, 45, 60, 90];
-export const draftKey = (userId: string) => `lifeform-draft-${userId}`;
-
-function readDraft(key: string, savedIds: string[]): Fields | null {
-  try {
-    const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Fields | null;
-    if (!draft?.id || !draft.text?.trim() || !draft.date || savedIds.includes(draft.id)) return null;
-    return draft;
-  } catch {
-    return null;
-  }
-}
 
 export function ActivityForm(props: Props) {
   // The draft lives on this phone, so it can only be read after the page is ready.
@@ -55,61 +35,51 @@ export function ActivityForm(props: Props) {
 }
 
 function Form({ ready, userId, timeZone, today, date, categories, goals, past = [], savedIds = [], existing }: Props & { ready: boolean }) {
-  const key = draftKey(userId);
+  const key = draftKey(userId, existing?.id);
   const isNew = !existing;
-  const blank = (): Fields => ({
-    id: ready ? crypto.randomUUID() : "",
-    date,
-    openedAsToday: isNew && date === today,
-    text: "",
-    note: "",
-  });
-
-  const [draft] = useState(() => (ready && isNew ? readDraft(key, savedIds) : null));
-  const [restored, setRestored] = useState(draft !== null);
-  const [fields, setFields] = useState<Fields>(() =>
+  const blank = (): Draft =>
     existing
       ? { ...existing, date, openedAsToday: false, minutes: existing.minutes === null ? "" : String(existing.minutes) }
-      : (draft ?? blank()),
-  );
+      : { id: ready ? crypto.randomUUID() : "", date, openedAsToday: date === today, text: "", note: "" };
+
+  const [draft] = useState(() => (ready ? readDraft(localStorage, key, savedIds) : null));
+  const [restored, setRestored] = useState(draft !== null);
+  const [fields, setFields] = useState<Draft>(() => draft ?? blank());
+  const [touched, setTouched] = useState(false);
   const [noteOpen, setNoteOpen] = useState(fields.note !== "");
   const [askDay, setAskDay] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { pending, error, setError, run } = useAction();
+  const [deleting, setDeleting] = useState(false);
+  const { pending, slow, error, setError, run } = useAction();
 
   useEffect(() => {
-    if (!isNew || !ready) return;
-    try {
-      if (fields.text.trim()) localStorage.setItem(key, JSON.stringify(fields));
-      else localStorage.removeItem(key);
-    } catch {
-      // Private browsing can block storage. The form itself still keeps the text.
-    }
-  }, [fields, isNew, key, ready]);
+    if (touched) writeDraft(localStorage, key, fields);
+    // It did reach the database after all, so it must not come back later.
+    else if (ready && !draft) forgetDraft(localStorage, key);
+  }, [draft, fields, key, ready, touched]);
 
-  const forgetDraft = () => {
-    try {
-      localStorage.removeItem(key);
-    } catch {}
-  };
-  const set = (change: Partial<Fields>) => {
+  const forget = () => forgetDraft(localStorage, key);
+  const set = (change: Partial<Draft>) => {
     setError(null);
+    setTouched(true);
     setFields((f) => ({ ...f, ...change }));
   };
 
   const suggestion = isNew ? suggest(fields.text, past) : null;
   const has = (list: Choice[], id: string | null | undefined) => list.some((x) => x.id === id);
-  const categoryId = fields.categoryId ?? (has(categories, suggestion?.category_id) ? suggestion?.category_id : undefined);
-  const goalId = fields.goalId !== undefined ? fields.goalId : has(goals, suggestion?.goal_id) ? suggestion!.goal_id : null;
+  // A kept draft can point to a category or goal that has been hidden or finished since.
+  const categoryId = (has(categories, fields.categoryId) ? fields.categoryId : undefined) ?? (has(categories, suggestion?.category_id) ? suggestion?.category_id : undefined);
+  const goalId = fields.goalId === null || has(goals, fields.goalId) ? (fields.goalId ?? null) : has(goals, suggestion?.goal_id) ? suggestion!.goal_id : null;
   const minutesText = fields.minutes ?? (suggestion?.minutes ? String(suggestion.minutes) : "");
   const minutes = parseMinutes(minutesText);
   const recent = past.filter((p) => has(categories, p.category_id)).slice(0, 5);
 
   function save(day: string) {
     if (!categoryId || minutes === "invalid") return;
+    setDeleting(false);
     run(
       () => saveActivity({ id: fields.id, local_date: day, text: fields.text, category_id: categoryId, minutes, goal_id: goalId, note: fields.note }, isNew),
-      forgetDraft,
+      forget,
     );
   }
 
@@ -142,7 +112,7 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
           <h1>{isNew ? "Add activity" : "Edit activity"}</h1>
           {isNew ? <p className="hint">{dayText}</p> : null}
         </div>
-        <Link href={dayPath(date, today)} className="button-quiet" onClick={forgetDraft}>
+        <Link href={dayPath(date, today)} className="button-quiet" onClick={forget}>
           Cancel
         </Link>
       </header>
@@ -150,19 +120,21 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
       <div className="mt-5 space-y-6 pb-6">
         {restored ? (
           <div className="bg-lichen/60 px-4 py-2">
-            <p>This wasn&apos;t saved last time. It&apos;s for {formatDate(fields.date)}.</p>
+            <p>{isNew ? `This wasn't saved last time. It's for ${formatDate(fields.date)}.` : "These changes weren't saved last time."}</p>
             <button
               type="button"
               className="button-quiet"
               onClick={() => {
+                forget();
+                setTouched(false);
                 setFields(blank());
-                setNoteOpen(false);
+                setNoteOpen(Boolean(existing?.note));
                 setRestored(false);
                 setAskDay(null);
                 setError(null);
               }}
             >
-              Start a new one
+              {isNew ? "Start a new one" : "Go back to what's saved"}
             </button>
           </div>
         ) : null}
@@ -251,14 +223,17 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
           <>
             <div>
               <label className="label" htmlFor="date">Day</label>
-              <input id="date" type="date" required min="2000-01-01" max={today} className="field" value={fields.date} onChange={(e) => set({ date: e.target.value })} />
+              <input id="date" type="date" required min={FIRST_DAY} max={today} className="field" value={fields.date} onChange={(e) => set({ date: e.target.value })} />
             </div>
             {confirmDelete ? (
               <div className="bg-lichen/60 px-4 py-2">
                 <p>Delete this activity? This can&apos;t be undone.</p>
                 <div className="flex gap-6">
-                  <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteActivity(existing!.id, date))}>
-                    Delete it
+                  <button type="button" className="button-quiet" disabled={pending} onClick={() => {
+                    setDeleting(true);
+                    run(() => deleteActivity(existing!.id, date), forget, NOT_DELETED);
+                  }}>
+                    {pending && deleting ? "Deleting…" : "Delete it"}
                   </button>
                   <button type="button" className="button-quiet" onClick={() => setConfirmDelete(false)}>
                     Keep it
@@ -276,6 +251,7 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
 
       <div className="sticky bottom-0 mt-auto space-y-3 border-t border-lichen bg-mist pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ErrorText>{error}</ErrorText>
+        {slow && !deleting ? <p role="status">Still saving. The connection is slow. What you typed is kept on this phone.</p> : null}
         {askDay ? (
           <fieldset disabled={pending}>
             <legend className="label">Today or yesterday?</legend>
@@ -293,7 +269,7 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
           </fieldset>
         ) : (
           <button type="submit" className="button-main" disabled={pending || !ready}>
-            {pending ? "Saving…" : "Save"}
+            {pending && !deleting ? "Saving…" : "Save"}
           </button>
         )}
       </div>

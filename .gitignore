@@ -47,3 +47,5 @@ supabase/.branches
 
 # prototype builds
 dist
+# the throwaway test database
+/scripts/local-db/node_modules/

@@ -3,7 +3,7 @@ import { ActivityList } from "@/components/activity-list";
 import { Avatar } from "@/components/avatar";
 import { DayNav } from "@/components/day-nav";
 import { TimeZoneNotice } from "@/components/time-zone-notice";
-import { isDate, localDate } from "@/lib/dates";
+import { FIRST_DAY, isDate, localDate } from "@/lib/dates";
 import { must } from "@/lib/must";
 import { requireUser } from "@/lib/supabase";
 
@@ -11,7 +11,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const { d } = await searchParams;
   const { supabase, email, timeZone } = await requireUser();
   const today = localDate(new Date(), timeZone);
-  const date = isDate(d) && d <= today && d >= "2000-01-01" ? d : today;
+  const date = isDate(d) && d <= today && d >= FIRST_DAY ? d : today;
 
   const [activities, categories, goals] = await Promise.all([
     supabase.from("activities").select("id, text, minutes, note, category_id, goal_id").eq("local_date", date).order("created_at").order("id").then(must),

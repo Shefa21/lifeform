@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { addDays, dayName, dayPath, formatDate, isDate, localDate } from "@/lib/dates";
+import { addDays, dayName, dayPath, FIRST_DAY, formatDate, isDate, localDate } from "@/lib/dates";
 
 export function DayNav({ date, today, timeZone }: { date: string; today: string; timeZone: string }) {
   const router = useRouter();
@@ -35,6 +35,7 @@ export function DayNav({ date, today, timeZone }: { date: string; today: string;
           type="date"
           aria-label="Go to a day"
           value={date}
+          min={FIRST_DAY}
           max={today}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
           onClick={(e) => {
@@ -46,7 +47,8 @@ export function DayNav({ date, today, timeZone }: { date: string; today: string;
           }}
           onChange={(e) => {
             const next = e.target.value;
-            if (isDate(next) && next <= today) router.push(dayPath(next, today));
+            // Typing a year passes through 0002, 0020 and 0202 first. Wait for a real one.
+            if (isDate(next) && next >= FIRST_DAY && next <= today) router.push(dayPath(next, today));
           }}
         />
       </div>
