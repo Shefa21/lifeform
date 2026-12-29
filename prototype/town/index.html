@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LIFEFORM town preview</title>
+<meta name="claude:search" content="An illustrated, zoomable town that grows from made-up activity entries. Books fill a library, stones build a bridge, chairs and lamps join a long table, and fog rolls in from time spent scrolling. Tap a piece to read the sentence behind it. A style prototype for an activity log, with a list version.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;600&family=Anek+Latin:wght@400;600&family=Tiro+Bangla&display=swap">
+<link rel="stylesheet" href="town.css">
+</head>
+<body>
+<main>
+  <canvas id="town" tabindex="0" role="img" aria-label="An illustrated town. Use the list version to read every entry as text."></canvas>
+  <header>
+    <button id="back" hidden>Whole town</button>
+    <button id="more" aria-haspopup="dialog">Options</button>
+  </header>
+  <section id="number" aria-live="polite" hidden><p id="over"></p><h2 id="spoken"></h2><p id="under"></p></section>
+  <aside id="page" aria-live="polite" hidden>
+    <button id="shut" aria-label="Close">×</button>
+    <p id="sentence"></p>
+    <p id="when"></p>
+    <nav><button id="prev">Earlier</button><button id="next">Later</button></nav>
+  </aside>
+  <footer>
+    <h1 id="title">Loading the town</h1>
+    <p id="say"></p>
+    <div id="hours" hidden><button data-h="0">None</button><button data-h="5">5 hours</button><button data-h="25">25 hours</button></div>
+    <button id="again" hidden>Play again</button>
+    <nav id="tabs" aria-label="Preview"><button data-v="first">January 1</button><button data-v="year">Full year</button><button data-v="fog">Fog</button><button data-v="books">14 hours</button></nav>
+  </footer>
+</main>
+<dialog id="options" aria-labelledby="ot">
+  <h2 id="ot">Options</h2>
+  <label for="light">Light</label>
+  <select id="light"><option value="now">My time now</option><option value="8">Morning</option><option value="12">Midday</option><option value="17.6">Golden hour</option><option value="19">Dusk</option><option value="23">Night</option></select>
+  <label class="check"><input type="checkbox" id="still"> Reduce motion</label>
+  <label class="check"><input type="checkbox" id="heavy"> Speed check with 3,000 entries</label>
+  <p id="speed" hidden>Close this, drag the town for a second, then come back to see the speed.</p>
+  <button id="aslist">Open the list version</button>
+  <button id="done">Done</button>
+</dialog>
+<section id="list" hidden aria-labelledby="lt">
+  <div><h2 id="lt">The town as a list</h2><button id="unlist">Back to the picture</button></div>
+  <div id="groups"></div>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

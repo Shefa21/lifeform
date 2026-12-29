@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "lifeform", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 }
+    { "name": "lifeform", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "town", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "prototype/town", "--port", "5178", "--strictPort"], "port": 5178 }
   ]
 }
