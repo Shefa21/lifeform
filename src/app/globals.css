@@ -45,7 +45,7 @@
 
 @layer components {
   .button-main {
-    @apply flex min-h-13 w-full items-center justify-center rounded-md bg-river px-6 text-lg font-semibold text-white hover:bg-river-dark disabled:opacity-70 md:w-auto md:min-w-44;
+    @apply flex min-h-13 w-full items-center justify-center rounded-md bg-river px-6 text-lg font-semibold text-white hover:bg-river-dark disabled:opacity-70 md:w-fit md:min-w-44;
   }
   .button-quiet {
     @apply inline-flex min-h-11 items-center font-medium text-river underline decoration-river/40 underline-offset-4 hover:decoration-river disabled:opacity-60;
