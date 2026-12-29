@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ExportButton, SignOutButton, TimeZoneSelect } from "@/components/settings-controls";
+import { requireUser } from "@/lib/supabase";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  const { id, email, timeZone } = await requireUser();
+  const zones = [...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort();
+  return (
+    <div className="pb-8">
+      <h1>Settings</h1>
+      <p className="hint break-words">{email}</p>
+      <div className="mt-5 divide-y divide-lichen border-y border-lichen *:py-4">
+        <div>
+          <Link href="/settings/categories" className="button-quiet">Categories</Link>
+        </div>
+        <TimeZoneSelect timeZone={timeZone} zones={zones} />
+        <ExportButton />
+        <SignOutButton userId={id} />
+      </div>
+    </div>
+  );
+}

@@ -42,6 +42,10 @@ export function formatDate(date: string, style: "long" | "short" = "long"): stri
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
+export function dayPath(date: string, today: string): string {
+  return date === today ? "/" : `/?d=${date}`;
+}
+
 export function dayName(date: string, today: string): string | null {
   if (date === today) return "Today";
   if (date === addDays(today, -1)) return "Yesterday";

@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1f2d27;
+  --color-mist: #f5f7f2;
+  --color-lichen: #d8e0cf;
+  --color-river: #2b6675;
+  --color-river-dark: #214f5b;
+  --color-marigold: #dfa126;
+  --color-hibiscus: #ae3448;
+}
+
+@theme inline {
+  --font-sans: var(--font-anek-latin), var(--font-anek-bangla), sans-serif;
+  --font-title: var(--font-tiro), serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-mist font-sans text-[1.0625rem] leading-normal text-ink antialiased;
+  }
+  h1 {
+    @apply font-title text-[1.875rem] leading-tight;
+  }
+  button,
+  summary,
+  label {
+    @apply cursor-pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-river);
+    outline-offset: 2px;
+  }
+  ::placeholder {
+    color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+  }
+}
+
+@layer components {
+  .button-main {
+    @apply flex min-h-13 w-full items-center justify-center rounded-md bg-river px-6 text-lg font-semibold text-white hover:bg-river-dark disabled:opacity-70 md:w-auto md:min-w-44;
+  }
+  .button-quiet {
+    @apply inline-flex min-h-11 items-center font-medium text-river underline decoration-river/40 underline-offset-4 hover:decoration-river disabled:opacity-60;
+  }
+  .field {
+    @apply block min-h-12 w-full rounded-md border border-ink/45 bg-white px-3 py-2.5 text-[1.0625rem] text-ink;
+  }
+  .label {
+    @apply mb-1.5 block font-semibold;
+  }
+  .hint {
+    @apply text-base text-ink/75;
+  }
+  /* A radio or button drawn as plain text on a quiet surface. */
+  .choice {
+    @apply inline-flex min-h-11 cursor-pointer items-center rounded-md bg-lichen/70 px-3.5 text-left hover:bg-lichen has-checked:bg-ink has-checked:text-mist has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-river;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
