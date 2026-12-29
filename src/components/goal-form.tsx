@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { deleteGoal, saveGoal } from "@/actions/log";
+import { NOT_DELETED } from "@/lib/result";
 import { goalStatuses, goalStatusLabels, type GoalStatus } from "@/lib/schemas";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
@@ -70,7 +71,7 @@ export function GoalForm({ existing, canDelete = false }: { existing?: Existing;
             <div className="bg-lichen/60 px-4 py-2">
               <p>Delete this goal? This can&apos;t be undone.</p>
               <div className="flex gap-6">
-                <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteGoal(existing.id))}>Delete it</button>
+                <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteGoal(existing.id), undefined, NOT_DELETED)}>Delete it</button>
                 <button type="button" className="button-quiet" onClick={() => setConfirmDelete(false)}>Keep it</button>
               </div>
             </div>

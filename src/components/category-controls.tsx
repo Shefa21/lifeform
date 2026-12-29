@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { deleteCategory, saveCategory, setCategoryHidden } from "@/actions/log";
 import { countActivities } from "@/lib/minutes";
+import { NOT_DELETED } from "@/lib/result";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
@@ -50,7 +51,7 @@ export function CategoryRow({ id, name, hidden, activityCount }: { id: string; n
           {hidden ? "Show again" : "Hide"}
         </button>
         {activityCount === 0 ? (
-          <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteCategory(id))}>Delete</button>
+          <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteCategory(id), undefined, NOT_DELETED)}>Delete</button>
         ) : null}
         <button type="button" className="button-quiet" onClick={close}>Close</button>
       </div>
