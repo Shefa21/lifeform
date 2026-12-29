@@ -21,6 +21,10 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
   float steep = sqrt(max(0., 1. - nW.y * nW.y)) / max(nW.y, .05), size = mix(6., 62., far);
   vec3 b = pow(abs(nW), vec3(3.)); b /= b.x + b.y + b.z;
   vec4 rk = texture2D(uRock, vW.zy / size) * b.x + texture2D(uRock, vW.xy / size) * b.z + texture2D(uRock, vW.xz / size) * b.y;
+  if (far < 1.) { // close cliffs: a second, larger layer breaks up the pattern
+    vec4 r2 = texture2D(uRock, vW.zy * vec2(.8, 1.) / 19. + .37) * b.x + texture2D(uRock, vW.xy * vec2(.8, 1.) / 19. + .37) * b.z + texture2D(uRock, vW.zx / 19.) * b.y;
+    rk = mix(rk, vec4(r2.rgb * (.55 + rk.a * .75), mix(r2.a, rk.a, .4)), .68 * (1. - far)); rk.rgb *= mix(.62, 1.12, macro.g);
+  }
   float grey = dot(rk.rgb, vec3(.33));
   vec3 cliff = mix(rk.rgb, vec3(grey) * vec3(1., .97, .93), .3 + .5 * far); float h = rk.a;
   if (far > 0.) {
@@ -34,8 +38,8 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
   if (far < 1.) {
     vec4 ms = texture2D(uMoss, vW.xz / 2.7), so = texture2D(uSoil, vW.xz / 2.3), pb = texture2D(uPebbles, mat2(.8, .6, -.6, .8) * vW.xz / 1.25 + macro.rg * .4), pb2 = texture2D(uPebbles, mat2(.34, -.94, .94, .34) * vW.xz / 2.1); pb = mix(pb, pb2, smoothstep(-.12, .12, pb2.a - pb.a + patchy.g - .5)); pb.rgb *= .6 + .9 * patchy.r;
     float d = R / 60.; vec4 ms2 = texture2D(uMoss, vW.zx / 11.3); ms.rgb = mix(ms.rgb, ms2.rgb, clamp(d, .25, .8));
-    ms.rgb *= mix(vec3(.36, .42, .27), vec3(.62, .6, .42), macro.g);
-    float wp = smoothstep(.34, .06, y + (patchy.r - .5) * .34) * 1.6, ws = smoothstep(.5, .72, patchy.g * .55 + macro.b * .5) * 1.1 + smoothstep(.75, .25, y) * .55, wr = smoothstep(.75, 1.15, steep) * 1.6;
+    ms.rgb = mix(vec3(dot(ms.rgb, vec3(.3, .6, .1))), ms.rgb, .72) * mix(vec3(.3, .37, .27), vec3(.56, .54, .4), smoothstep(.3, .7, macro.g)) * mix(.72, 1.2, texture2D(uNoise, vW.xz * .031).b);
+    float wp = smoothstep(.34, .06, y + (patchy.r - .5) * .34) * 1.6, ws = smoothstep(.5, .72, patchy.g * .55 + macro.b * .5) * 1.1 + smoothstep(.75, .25, y) * .55; ws *= mix(1., .3, smoothstep(14., 46., R)); float wr = smoothstep(.72, 1.5, steep + (patchy.g - .5) * .7) * 1.5;
     vec4 a = vec4(ms.a + .35, so.a + ws - .15, pb.a + wp - .5, rk.a + wr - .6); float top = max(max(a.x, a.y), max(a.z, a.w)) - .14; a = max(a - top, 0.); a /= dot(a, vec4(1.));
     vec3 nearCol = ms.rgb * a.x + so.rgb * mix(.6, .4, smoothstep(9., 24., R)) * a.y + pb.rgb * mix(.46, .3, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
     nearCol *= mix(1., .5, smoothstep(60., 110., R));
@@ -132,9 +136,9 @@ export const dome = (sky: Texture) => new ShaderMaterial({
   side: 1, depthWrite: false, uniforms: { ...air, uDome: { value: sky } },
   vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }",
   fragmentShader: `varying vec3 d; uniform sampler2D uDome; ${AIR}
-    void main(){ vec3 n = normalize(d); vec2 u = vec2(degrees(atan(n.x, -n.z)) / 112. + .5, degrees(asin(clamp(n.y, 0., 1.))) / 72.);
+    void main(){ vec3 n = normalize(d); float across = degrees(atan(n.x, -n.z)) / 112. + .5; vec2 u = vec2(1. - abs(mod(across, 2.) - 1.), degrees(asin(clamp(n.y, 0., 1.))) / 72.);
       vec3 t = pow(texture2D(uDome, clamp(u, .002, .998)).rgb, vec3(2.2)), c = t / max(1. - t, .02);
-      float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, 1.3), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.12, .92, .86), vec3(.42, .56, .8), smoothstep(.0, .5, n.y)) * uSky * 1.25;
+      float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, .86), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.1, .95, .86), vec3(.4, .55, .72), smoothstep(.02, .42, n.y)) * uSky * 1.25;
       gl_FragColor = vec4(mix(c, uHazeCool * 1.1, clamp(uThick * 1.4, 0., 1.)), 1.); }`,
 });
 

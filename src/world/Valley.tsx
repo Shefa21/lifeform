@@ -4,12 +4,12 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, Euler, HalfFloatType, IcosahedronGeometry, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, OrthographicCamera, PlaneGeometry, Quaternion,
-  RepeatWrapping, Scene as World, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderTarget, type DirectionalLight, type Group, type InstancedMesh, type Material, type Texture, type WebGLRenderer,
+  RepeatWrapping, Scene as World, SRGBColorSpace, TextureLoader, Vector3, Vector4, WebGLRenderTarget, type DirectionalLight, type Group, type InstancedMesh, type Material, type Texture, type WebGLRenderer,
 } from "three";
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import { air, foliage, key } from "./air";
 import Explore from "./Explore";
-import { isClear, LIBRARY, SHADE, TABLE, TALL } from "./plan";
+import { isClear, LIBRARY, PLAN, SHADE, TABLE, TALL } from "./plan";
 import { daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
 import { bark, boulder, clay, CONTACT, dome, greyLand, greyWater, lake, land, masonry, panes, paper, slate, type Pictures } from "./surfaces";
 import { height, landGeometry, noise2, readGround, rng, shoreDistance, smooth, type Ground, type Pixels } from "./terrain";
@@ -62,7 +62,7 @@ async function load(base: string): Promise<Kit> {
 }
 
 // ---- Many of one thing ----
-type Spot = { x: number; y: number; z: number; s: number; turn?: number; wide?: number; tilt?: number; tint?: [number, number, number]; sun?: number };
+type Spot = { place?: PlaceId; x: number; y: number; z: number; s: number; turn?: number; wide?: number; tilt?: number; tint?: [number, number, number]; sun?: number };
 /** `home`: how many of them, from the start of the list, the first view can show. */
 function Many({ geometry, material, spots, home, shadow = false, layer = 0, part = 1 }: { geometry: BufferGeometry; material: Material; spots: Spot[]; home?: number; shadow?: boolean; layer?: 0 | 1; part?: number }) {
   const ref = useRef<InstancedMesh>(null), away = useContext(Away);
@@ -124,17 +124,25 @@ const card = (half: number) => {
 
 // Trees stand where trees would: in stands, thinner on steep rock, none on the peaks or among the buildings.
 function plant(ground: Ground, seen: number) {
-  const wide = 1;
+  const wide = 2.1;
   const r = rng(91), firs: Spot[] = [], broad: Spot[] = [], tries = Math.round(72000 * wide);
   for (let i = 0; i < tries; i++) {
     const a = (r() - 0.5) * 2 * wide, d = 62 + Math.pow(r(), 0.72) * 1900, x = Math.sin(a) * d, z = -Math.cos(a) * d, pick = r(), size = r();
     const stand = noise2(x * 0.011 + 7, z * 0.011) * 0.65 + noise2(x * 0.043, z * 0.043 + 5) * 0.35;
+    if (Math.abs(a) > 1 && r() < 0.5) continue; // only seen while travelling
     if (stand < 0.33 + (d < 300 ? 0.1 : -0.05 * smooth(300, 800, d)) + r() * 0.1) continue;
     if (d < 520) { if (shoreDistance(x, z) < 4 || isClear(x, z)) continue; }
     const y = ground.at(x, z), line = 350 + noise2(x * 0.004, z * 0.004) * 170;
     if (y > line || ground.slope(x, z) > 1.75 + r() * 0.7) continue;
     const thin = 1 - smooth(line - 170, line, y) * 0.62, leafy = pick < 0.1 && d < 420 && y < 40, tall = leafy ? 8 + size * 8 : (10 + Math.pow(size, 1.6) * 21) * thin;
     (leafy ? broad : firs).push({ x, y: y - 0.4, z, s: tall, wide: 0.85 + r() * 0.4, tint: [leafy ? r() * 0.35 : r(), r() * r() * (leafy ? 0.4 : 1), 0], sun: d > 240 ? ground.cover(x, z, 2) : 0 });
+  }
+  // Bushes along the shores and at the feet of the forest, so that no bank ends in a bare edge
+  for (let i = 0; i < 5200; i++) {
+    const a = (r() - 0.5) * 2.6, d = 24 + Math.pow(r(), 0.8) * 230, x = Math.sin(a) * d, z = -Math.cos(a) * d, off = shoreDistance(x, z), y = height(x, z);
+    if (off < 1.4 || y > 24 || (isClear(x, z) && !(off < 4.6 && Math.hypot(x - 18, z + 132) < 34 && Math.hypot(x - 5, z + 109) > 6)) || noise2(x * 0.07 + 30, z * 0.07) < (isClear(x, z) ? 0.36 : 0.52) + smooth(5, 26, off) * 0.14 - r() * 0.08 || (d < 60 && x > -24)) continue;
+    const s = isClear(x, z) ? 1.3 + r() * 1.2 : 2.2 + r() * r() * 3.4;
+    broad.push({ x, y: y - s * 0.34, z, s, wide: 1.1 + r() * 0.5, tint: [r() * 0.3, r() * 0.5, 0], sun: 0 });
   }
   const near = (p: Spot, q: Spot) => p.x * p.x + p.z * p.z - q.x * q.x - q.z * q.z; // nearest first, so hidden ones cost little
   const inView = (p: Spot) => bearing(p) < seen + 0.03;
@@ -149,11 +157,11 @@ function Forest({ kit, wide, grey }: { kit: Kit; wide: number; grey: boolean }) 
     const a = portraits(gl, firTrees, map, 0.26), b = portraits(gl, oaks, map, 0.52);
     return {
       firCard: card(0.26), oakCard: card(0.52), firPic: foliage({ ...a, flat: true, thin: 0.25 }), oakPic: foliage({ ...b, flat: true, thin: 0.35, tone: 0.42 }),
-      hero: firTrees.slice(0, 3), shade: [oak(12, 11, 1500, 0.074), oak(17, 9, 900, 0.086)], needles: foliage({ map, thin: 0.25, sway: 0.16 }), leaves: foliage({ map, thin: 0.75, sway: 0.2 }), wood: bark(kit.pictures),
+      hero: firTrees.slice(0, 3), shade: [oak(12, 11, 1500, 0.074), oak(17, 9, 900, 0.086)], needles: foliage({ map, thin: 0.25, sway: 0.16 }), leaves: foliage({ map, thin: 0.75, sway: 0.2 }), wood: bark(kit.pictures, new Vector4(0.42, 0.42, 0.42, 1.7)),
     };
   }, [gl, kit]);
   const on = (x: number, z: number, s: number, turn: number, wideness = 1, tint: [number, number, number] = [1, 1, 1]): Spot => ({ x, y: height(x, z) - 0.15, z, s, turn, wide: wideness, tint });
-  const spots = useMemo(() => ({ hero: TALL.map((l) => l.map(([x, z, s, t, w]) => on(x, z, s, t, w))), shade: SHADE.map(([x, z, s, t, w], i) => [on(x, z, s, t, w, [[0.52, 0.52, 0.46], [0.5, 0.5, 0.4]][i] as [number, number, number])]) }), []);
+  const spots = useMemo(() => ({ hero: TALL.map((l) => l.map(([x, z, s, t, w]) => on(x, z, s, t, w))), shade: SHADE.map(([x, z, s, t, w], i) => [on(x, z, s, t, w, [[0.36, 0.43, 0.4], [0.38, 0.43, 0.36]][i] as [number, number, number])]) }), []);
   const plain = useMemo(() => { const cone = new ConeGeometry(0.17, 0.92, 7), ball = new IcosahedronGeometry(0.42, 1), m = clay(0.3); cone.translate(0, 0.52, 0); ball.translate(0, 0.58, 0); return { cone, ball, m }; }, []);
   if (grey) return <group><Many geometry={plain.cone} material={plain.m} {...firs} /><Many geometry={plain.ball} material={plain.m} {...broad} />{spots.hero.map((l, i) => <Many key={i} geometry={plain.cone} material={plain.m} spots={l} shadow />)}{spots.shade.map((l, i) => <Many key={i} geometry={plain.ball} material={plain.m} spots={l} shadow />)}{make.shade.map((t, i) => <Many key={`w${i}`} geometry={t.wood} material={plain.m} spots={spots.shade[i]} />)}</group>;
   return (
@@ -187,16 +195,18 @@ function shore(wide: number) {
     if (y < 0.09 || here < 0.62) continue;
     grass[i % 3].push({ x, y, z, s: (0.13 + r() * 0.24) * (0.7 + smooth(0.1, 0.5, y) * 0.6), turn: r() * 6.3, wide: 1.1 + r() * 0.5, tint: [0.8 + r() * 0.5, 0.9 + r() * 0.25, 0.75 + r() * 0.3] });
   }
-  for (let i = 0; i < 20000; i++) {
+  for (let i = 0; i < 24000; i++) {
     const lib = i % 3 === 0, x = lib ? -12 + r() * 62 : -30 + r() * 31, z = lib ? -104 - r() * 46 : -8 - r() * 60, d = shoreDistance(x, z);
-    if (d < 0.5 || d > 30 || noise2(x * 0.16, z * 0.16) + r() * 0.5 < 0.5 || Math.hypot(x, z) < 8) continue;
+    if (d < 0.5 || d > 30 || noise2(x * 0.16, z * 0.16) + r() * 0.6 < 0.42 || Math.hypot(x, z) < 8) continue;
     if ( height(x, z) < 0.14) continue;
-    const s = ((lib ? 0.4 : 0.2) + r() * r() * 0.5) * (0.75 + noise2(x * 0.4, z * 0.4) * 0.5);
-    meadow[i % 2].push({ x, y: height(x, z), z, s, turn: r() * 6.3, wide: 1.5 + r(), tint: [0.7 + r() * 0.6, 0.8 + r() * 0.35, 0.7 + r() * 0.3] });
+    const place = PLAN.path.clear.some(([a, b], k) => { const [c, e] = PLAN.path.clear[Math.min(k + 1, PLAN.path.clear.length - 1)]; return [0, 0.25, 0.5, 0.75].some((t) => Math.hypot(x - a - (c - a) * t, z - b - (e - b) * t) < 0.95); }) ? "path" : Math.abs(x + 16.5) < 6.6 && Math.abs(z + 30) < 4.6 ? "garden" : undefined;
+    // Taller where it is damp, short and dry in between, with single stems standing out
+    const lush = smooth(0.35, 0.7, noise2(x * 0.13 + 8, z * 0.13)), s = ((lib ? 0.3 : 0.12) + lush * 0.3 + Math.pow(r(), 5) * 0.75) * (0.7 + noise2(x * 0.5, z * 0.5) * 0.6);
+    meadow[i % 2].push({ place, x, y: height(x, z), z, s, turn: r() * 6.3, wide: Math.min(2.2, 0.62 / s), tint: lush > 0.5 ? [0.6 + r() * 0.35, 0.8 + r() * 0.3, 0.68 + r() * 0.3] : [0.85 + r() * 0.3, 0.8 + r() * 0.2, 0.66 + r() * 0.24] });
   }
-  const colours: [number, number, number][] = [[0.17, 0.09, 0.3], [0.3, 0.1, 0.25], [0.11, 0.11, 0.31], [0.4, 0.21, 0.32], [0.24, 0.15, 0.36], [0.2, 0.08, 0.24]];
+  const colours: [number, number, number][] = [[0.12, 0.075, 0.2], [0.19, 0.085, 0.155], [0.085, 0.085, 0.2], [0.27, 0.16, 0.21], [0.17, 0.115, 0.24], [0.13, 0.06, 0.15]];
   const beds: [number, number, number, number][] = [[-0.98, -3.75, 0.2, 5], [-1.75, -4.1, 0.34, 7], [-3.2, -5.4, 0.6, 9], [2.35, -4.5, 0.3, 5], [3.6, -5, 0.5, 8], [-9.6, -33, 1.6, 16], [-3.4, -41.5, 0.8, 9], [-13.5, -38, 2, 14]];
-  for (const [cx, cz, w, n] of beds) for (let i = 0; i < n; i++) { const [a, b] = spread(w), x = cx + a, z = cz + b, y = height(x, z), far = cz < -20; if (y > 0.1) lupins[i % 3].push({ x, y, z, s: (0.36 + Math.pow(r(), 0.8) * 0.5) * (far ? 1.4 : 1), wide: (far ? 1.3 : 0.85) + r() * 0.35, turn: r() * 6.3, tilt: (r() - 0.5) * 0.14, tint: colours[(r() * 6) | 0] }); }
+  for (const [cx, cz, w, n] of beds) for (let i = 0; i < n; i++) { const [a, b] = spread(w), x = cx + a, z = cz + b, y = height(x, z), far = cz < -20; if (y > 0.1) lupins[i % 3].push({ x, y, z, s: (0.26 + Math.pow(r(), 1.3) * 0.62) * (far ? 1.4 : 1), wide: (far ? 1.3 : 0.85) + r() * 0.35, turn: r() * 6.3, tilt: (r() - 0.5) * 0.14, tint: colours[(r() * 6) | 0] }); }
   for (let i = 0; i < 74; i++) { const [a, b] = spread(0.62), left = i % 5 < 3, x = (left ? -0.8 : 2.9) + a * (left ? 1.2 : 1.6), z = (left ? -2.9 : -4.1) + b; if (height(x, z) > 0.1) daisies[i % 3].push({ x, y: height(x, z), z, s: 0.12 + r() * 0.13, wide: 0.55 + r() * 0.2, turn: (r() - 0.5) * 3.4, tilt: (r() - 0.5) * 0.5, tint: [1, 1, 1] }); }
   // Small stones need little detail, and what this screen can never show is left out
   for (const list of rocks) for (let i = list.length - 1; i >= 0; i--) if (list[i].s < 0.13 || list[i].s < -list[i].z * 0.014) pebbles[i % 3].push(...list.splice(i, 1));
@@ -230,7 +240,10 @@ function contacts(s: ReturnType<typeof shore>, tables: boolean) {
   return t;
 }
 
-function Shore({ kit, spots, q, grey }: { kit: Kit; spots: ReturnType<typeof shore>; q: Quality; grey: boolean }) {
+function Shore({ kit, spots, q, grey, town }: { kit: Kit; spots: ReturnType<typeof shore>; q: Quality; grey: boolean; town: Built }) {
+  // Grass gives way where a path or a garden bed has come
+  const taken = ["path", "garden"].filter((id) => town.places[id as PlaceId]).join();
+  const meadow = useMemo(() => spots.meadow.map((m) => { const free = (p: Spot) => !p.place || !taken.includes(p.place); return { spots: m.spots.filter(free), home: m.spots.slice(0, m.home).filter(free).length }; }), [spots, taken]);
   const make = useMemo(() => ({
     stones: kit.stones.map((s) => stone(s)), pebbles: kit.stones.slice(0, 3).map((s) => stone(s, true)), rock: boulder(kit.pictures), sedge: [reeds(1, 26, 0.2), reeds(2, 20, 0.17), reeds(3, 30, 0.24)], tufts: [tuft(1, 34, 0.5, 0.034), tuft(2, 28, 0.42, 0.04), tuft(3, 40, 0.55, 0.03)], far: [tuft(5, 13, 0.85, 0.05, 2), tuft(6, 11, 0.75, 0.056, 2)],
     lupins: [lupin(1), lupin(2), lupin(3)], daisies: [daisy(1), daisy(4), daisy(9)], blades: foliage({ thin: 0.7, sway: 0.05, gloss: 0.5 }), stems: foliage({ thin: 0.5, sway: 0.045, gloss: 0.35 }), petals: foliage({ thin: 1, sway: 0.03 }), plain: clay(0.3),
@@ -242,7 +255,7 @@ function Shore({ kit, spots, q, grey }: { kit: Kit; spots: ReturnType<typeof sho
       {spots.pebbles.map((s, i) => <Many key={`p${i}`} geometry={make.pebbles[i]} material={make.rock} {...s} layer={1} />)}
       {spots.sedge.map((s, i) => <Many key={`s${i}`} geometry={make.sedge[i]} material={make.stems} {...s} />)}
       {spots.grass.map((s, i) => <Many key={`g${i}`} geometry={make.tufts[i]} material={make.blades} {...s} layer={1} part={q.grass} />)}
-      {spots.meadow.map((s, i) => <Many key={`m${i}`} geometry={make.far[i]} material={make.blades} {...s} layer={1} part={q.grass} />)}
+      {meadow.map((s, i) => <Many key={`m${i}`} geometry={make.far[i]} material={make.blades} {...s} layer={1} part={q.grass} />)}
       {spots.lupins.map((s, i) => <Many key={`l${i}`} geometry={make.lupins[i]} material={make.petals} {...s} layer={1} />)}
       {spots.daisies.map((s, i) => <Many key={`d${i}`} geometry={make.daisies[i]} material={make.petals} {...s} layer={1} />)}
     </group>
@@ -254,7 +267,7 @@ const Inside = lazy(() => import("./Inside"));
 function Places({ kit, town, travel, grey }: { kit: Kit; town: Built; travel: Travel; grey: boolean }) {
   const stage = town.places.library ? stageOf("library", town.places.library.reach) : 0, table = !!town.places.table, hall = useRef<Group>(null), [near, setNear] = useState(false);
   useFrame(() => { const now = travel.place === "library" && travel.s > 0.5; if (now !== near) setNear(now); });
-  const paint = useMemo<Paint>(() => { const body = clay(0.42), piece = clay(0.55), glow = paper(); return { body: () => body, piece: () => piece, glow }; }, []);
+  const paint = useMemo<Paint>(() => { const body = clay(grey ? 0.42 : 0.3), piece = clay(grey ? 0.55 : 0.38), glow = paper(); return { body: () => body, piece: () => piece, glow }; }, [grey]);
   const made = useMemo(() => (stage ? library(stage) : null), [stage]);
   const mats = useMemo(() => ({ stone: masonry(kit.pictures, 5.2), roof: slate(kit.pictures), glass: panes() }), [kit]);
   // Warm light that falls from windows and lamps onto what is near them
@@ -345,7 +358,7 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
       <Light q={q} town={town} />
       <mesh material={sky} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
       <mesh geometry={mesh.geometry} material={material} receiveShadow frustumCulled={false} />
-      <Forest kit={kit} wide={wide} grey={grey} /><Shore kit={kit} spots={spots} q={q} grey={grey} /><Places kit={kit} town={town} travel={travel} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
+      <Forest kit={kit} wide={wide} grey={grey} /><Shore kit={kit} spots={spots} q={q} grey={grey} town={town} /><Places kit={kit} town={town} travel={travel} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       <Explore travel={travel} onAway={setAway} /><Film q={q} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );

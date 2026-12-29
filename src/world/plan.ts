@@ -161,7 +161,7 @@ export const PLAN: Record<PlaceId, Place> = {
     },
   }),
   house: place(house.at, house.turn, {
-    tap: h([0, 4, 0]), reach: 6, clear: [[57.5, -123.5, 11]],
+    tap: h([0, 4, 0]), reach: 6, clear: [[57.5, -123.5, 8.5], [51, -112, 7]],
     pose: { eye: h([-3, 4.6, 21]), look: h([0, 3.2, 0]) }, via: [[17, 4, -58]],
     walls: [[0, 3, 0, 4.7, 5, 3.4]],
     spot: (n, size) => {
@@ -180,13 +180,14 @@ export const PLAN: Record<PlaceId, Place> = {
     },
   }),
   steps: place(standing(66, -122), 0, {
-    tap: [67.5, 12, -124], reach: 8, clear: CLIMB.map(([x, z]) => [x, z, 5]),
+    tap: [67.5, 12, -124], reach: 8, clear: CLIMB.map(([x, z]) => [x, z, 3.4]),
     pose: { eye: [47, 9, -93], look: [66, 11.5, -122] }, via: [[17, 5, -56]], walls: [],
     spot: (n, size) => {
       const step = 0.42, lane = Math.floor((n * step) / climb.length), s = (n * step) % climb.length, a = climb.at(s), wide = lerp(0.95, 1.7, size), x = a.x + Math.cos(a.turn) * lane * 1.6, z = a.z - Math.sin(a.turn) * lane * 1.6, y = height(x, z) + 0.12, lit = n % 6 === 0;
       const parts: Part[] = [{ shape: "slab", p: [x, y, z], s: [wide, 0.34, step * 1.1], turn: a.turn }];
       if (lit) { const lx = x + Math.cos(a.turn) * 1.05, lz = z - Math.sin(a.turn) * 1.05, ly = height(lx, lz); parts.push({ shape: "post", p: [lx, ly + 0.45, lz], s: [0.08, 1, 0.08] }, { shape: "lamp", p: [lx, ly + 1.05, lz], s: [0.13, 0.15, 0.13] }); }
-      return { focus: [x, y + 0.15, z], eye: [x - 1.5, y + 2, z + 3], parts };
+      const hx = x - 57.5, hz = z + 123.5, hd = Math.hypot(hx, hz), by = hd < 13; // near the house, stand on the side away from it
+      return { focus: [x, y + 0.15, z], eye: by ? [x + (hx / hd) * 3.2, y + 2.2, z + (hz / hd) * 3.2] : [x - 1.5, y + 2, z + 3], via: z < -113 ? [[60, 23, -107]] : [], parts };
     },
   }),
   cinema: place(cinema.at, cinema.turn, {

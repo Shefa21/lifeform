@@ -14,6 +14,7 @@ export function rng(seed: number) {
 }
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
@@ -76,7 +77,7 @@ export const SHORE: [number, number][] = [
   [-19, -80], [-29, -104], [-37, -132], [-41, -160], [-37, -182], [-34, -196], [-39, -212], [-56, -245], [-74, -290], [-76, -340], [-48, -386], [0, -400], [38, -372], [52, -318], [40, -262], [20, -222], [9, -202],
   [8, -189], [16, -172], [22, -158], [13, -149], [1, -143], [-6, -134], [-6.5, -124], [0, -114], [12, -108], [28, -105], [47, -98], [66, -80], [84, -48],
 ];
-export function shoreDistance(x: number, z: number) {
+function measured(x: number, z: number) {
   let best = 1e12, inside = false;
   for (let i = 0, j = SHORE.length - 1; i < SHORE.length; j = i++) {
     const [ax, az] = SHORE[j], [bx, bz] = SHORE[i];
@@ -87,6 +88,16 @@ export function shoreDistance(x: number, z: number) {
     if (bz > z !== az > z && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) inside = !inside;
   }
   return inside ? -Math.sqrt(best) : Math.sqrt(best);
+}
+// Asked hundreds of thousands of times, so a coarse table answers for places well away from the shoreline. Near it, it is exact
+const COARSE = { x: -330, z: -530, step: 5, w: 134, d: 134 }, far = new Float32Array(COARSE.w * COARSE.d);
+for (let j = 0; j < COARSE.d; j++) for (let i = 0; i < COARSE.w; i++) far[j * COARSE.w + i] = measured(COARSE.x + i * COARSE.step, COARSE.z + j * COARSE.step);
+/** Metres to the lake's edge. Negative over water. */
+export function shoreDistance(x: number, z: number) {
+  const u = (x - COARSE.x) / COARSE.step, v = (z - COARSE.z) / COARSE.step;
+  if (u < 0 || v < 0 || u >= COARSE.w - 1 || v >= COARSE.d - 1) return measured(x, z);
+  const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * COARSE.w + i, d = (far[k] * (1 - a) + far[k + 1] * a) * (1 - b) + (far[k + COARSE.w] * (1 - a) + far[k + COARSE.w + 1] * a) * b;
+  return Math.abs(d) < 8 ? measured(x, z) : d;
 }
 
 // ---- The mountains ----
@@ -107,12 +118,13 @@ export function height(x: number, z: number) {
   // The ground for the long table is low and nearly flat, so that you look across it
   bank += (0.62 + 0.1 * noise2(x * 0.6, z * 0.6) - bank) * smooth(8.5, 4.8, Math.hypot(x + 6, z + 44.4)) * smooth(0, 3, d);
   // The spit under the library is built up and level
-  bank += (3.1 - bank) * smooth(31, 19, Math.hypot((x - 15) * 0.82, z + 128)) * smooth(1.5, 6, d);
+  // Level only where the hall stands. Towards the water it falls away unevenly, like any bank
+  bank += (3.1 + (noise2(x * 0.13 + 60, z * 0.13) - 0.5) * 2.6 * smooth(13, 24, Math.hypot(x - 15, z + 128)) - bank) * smooth(33, 17, Math.hypot((x - 15) * 0.82, z + 128)) * smooth(1, 15, d + noise2(x * 0.3, z * 0.3) * 3);
   // A wooded bluff on the right shore: the steps climb it, and the house has a shelf cut into its foot
   const hill = Math.hypot(x - 72, z + 138);
   if (hill < 44) {
-    bank += Math.pow(smooth(44, 4, hill), 1.15) * 21 * (0.86 + 0.28 * noise2(x * 0.07 + 3, z * 0.07)) + (noise2(x * 0.24, z * 0.24 + 7) - 0.5) * 2.2 * smooth(42, 24, hill) * smooth(3, 10, hill);
-    bank += (6.6 - bank) * smooth(12.5, 8, Math.hypot(x - 57.5, z + 123.5));
+    bank += Math.pow(smooth(44, 4, hill), 1.15) * 20 * (0.8 + 0.4 * noise2(x * 0.09 + 3, z * 0.09)) + (noise2(x * 0.24, z * 0.24 + 7) - 0.5) * 2.4 * smooth(42, 24, hill) * smooth(3, 10, hill);
+    bank += (6.6 - bank) * smooth(19, 8, Math.hypot(x - 57.5, z + 123.5));
   }
 
   // Warp first, so ridges wander
@@ -136,7 +148,9 @@ export function height(x: number, z: number) {
 export type Pixels = { width: number; height: number; data: Uint8ClampedArray };
 export type Ground = { at: (x: number, z: number) => number; slope: (x: number, z: number) => number; cover: (x: number, z: number, channel: 0 | 1 | 2) => number; heights: Float32Array };
 
-const across = (x: number, z: number) => (Math.atan2(x, -z) / FAN.half + 1) / 2;
+// Past the edge of the carved fan the mountains repeat in mirror, so there is a valley wherever you look
+const mirror = (t: number) => (Math.abs(t) > FAN.half ? Math.sign(t) * (2 * FAN.half - Math.abs(t)) : t);
+const across = (x: number, z: number) => clamp((mirror(Math.atan2(x, -z)) / FAN.half + 1) / 2);
 const along = (r: number) => Math.pow(clamp((r - FAN.near) / (FAN.far - FAN.near)), 1 / FAN.bend);
 
 export function readGround(h: Pixels, c: Pixels): Ground {
@@ -165,13 +179,16 @@ export function landGeometry(ground: Ground, halfAngle: number, step: number) {
   for (let c = 0; c < w; c++) {
     const k = c - back, out = k < 0 ? -k : Math.max(0, k - FAN.columns + 1), side = k < 0 ? -1 : 1;
     angles.push(out ? side * (FAN.half + out * turn) : (k / (FAN.columns - 1)) * 2 * FAN.half - FAN.half);
-    us.push(out ? 0.5 + side * (0.5 - (out / back) * 0.5) : k / (FAN.columns - 1));
+    us.push(clamp((mirror(angles[c]) / FAN.half + 1) / 2));
   }
   let p = 0;
   radii.forEach((r, i) => {
+    // Up close the columns are only centimetres apart, so not each of them needs its own height
+    const skip = rowOf[i] >= 0 ? 1 : r < 40 ? 4 : r < 110 ? 2 : 1, row: number[] = [];
+    if (skip > 1) for (let c = 0; c < w + skip; c += skip) { const t = angles[Math.min(c, w - 1)]; row.push(height(Math.sin(t) * r, -Math.cos(t) * r)); }
     for (let c = 0; c < w; c++, p++) {
       const t = angles[c], u = us[c], x = Math.sin(t) * r, z = -Math.cos(t) * r, mirrored = Math.abs(t) > FAN.half + 1e-6;
-      const y = rowOf[i] < 0 ? height(x, z) : mirrored ? Math.max(2, ground.heights[rowOf[i] * FAN.columns + Math.round(u * (FAN.columns - 1))]) : ground.heights[rowOf[i] * FAN.columns + c - back];
+      const y = skip > 1 ? lerp(row[(c / skip) | 0], row[((c / skip) | 0) + 1], (c % skip) / skip) : rowOf[i] < 0 ? height(x, z) : mirrored ? lerp(Math.max(2, ground.heights[rowOf[i] * FAN.columns + Math.round(u * (FAN.columns - 1))]), 30, smooth(2.5, 3, Math.abs(t))) : ground.heights[rowOf[i] * FAN.columns + c - back];
       pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1), mirrored ? 1 : 0], p * 3); rise[p] = (y - 1.55) / r;
     }
   });

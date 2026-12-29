@@ -147,9 +147,12 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
             a *= 1. + lod * .22; t.rgb *= t.rgb;
             vec3 k = texture2D(uNormals, vUv).xyz * 2. - 1.; n = normalize(vR * k.x + vec3(0., 1., 0.) * k.y + vF * max(k.z, .1));
           #endif
+          #ifdef FLAT
+            a *= smoothstep(4., 9., distance(cameraPosition, vW));
+          #endif
           a = clamp((a - .42) / max(fwidth(a), .0001) + .5, 0., 1.);
           if (a < uCut) discard;
-          c *= t.rgb;
+          c *= mix(vec3(dot(t.rgb, vec3(.3, .6, .1))), t.rgb, .74); // evening takes the colour out of leaves
         #else
           c *= mix(vec3(1.), vAux.rgb, vUv.x);
           if (!gl_FrontFacing) n = -n;
