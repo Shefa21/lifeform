@@ -407,6 +407,12 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
 const onResize = (f: () => void) => { addEventListener("resize", f); return () => removeEventListener("resize", f); };
 const sharpness = (q: Quality) => Math.round(100 * Math.min(q.dpr, Math.max(1, devicePixelRatio), Math.sqrt(q.pixels / (innerWidth * innerHeight)))) / 100;
 
+function canDraw() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return !!gl;
+}
+
 const nothing = () => {};
 const guess = (): Tier => {
   const n = navigator as Navigator & { deviceMemory?: number }, small = Math.min(screen.width, screen.height) < 500;
@@ -419,11 +425,12 @@ const guess = (): Tier => {
 };
 
 export default function Valley({ town, travel, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
-  const [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
-  useEffect(() => { let on = true; load(base).then((k) => on && setKit(k)); return () => { on = false; }; }, [base]);
+  const [failed, setFailed] = useState(() => !canDraw()), [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
+  useEffect(() => { let on = true; load(base).then((k) => on && setKit(k), () => on && setFailed(true)); return () => { on = false; }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
   const q = TIERS[level], slower = useCallback(() => { if (!tier) setLevel((l) => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(l) + 1)]); }, [tier]);
   const dpr = useSyncExternalStore(onResize, () => sharpness(q), () => 1);
+  if (failed) throw new Error("The valley cannot be drawn here"); // whoever shows the World offers the list instead
   return (
     <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
       {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} onReady={onReady} onSlow={slower} />}

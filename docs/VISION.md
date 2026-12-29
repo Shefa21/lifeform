@@ -72,20 +72,22 @@ My year as one real place: a deep mountain valley with a lake, seen from low on 
 
 | Activity | What it builds |
 |---|---|
-| Studying | The library, an old stone reading hall on the shore. Each session is a book, thicker for longer ones. It gains wings over the year |
-| Reading | A reading room in the library |
-| Work | A stone bridge across the narrow part of the lake, one stone per session |
-| Projects | A workshop where each project takes shape |
+| Studying | The library, an old stone reading hall on the shore. One book per entry, thicker for longer ones. It gains wings over the year |
+| Reading | A reading room, one book by the fireplace per entry |
+| Work | A stone bridge across the narrow part of the lake, one more stone per entry |
+| Projects | A workshop, a part of that project per entry |
 | Friends | A long table under the trees. Each meetup adds a chair and a hanging lamp |
-| Family | A house with more lit windows |
-| Walking | A path that gets longer |
-| Exercise | Steps climbing the mountain |
-| Chores | The streets, kept tidy |
-| Entertainment | An open-air cinema |
-| Rest | A still lake |
+| Family | A house, a lit window or candle per entry |
+| Walking | A path, a new stretch with a marker per entry |
+| Exercise | Steps climbing the mountain, more with each entry |
+| Chores | A garden, a tended plant per entry |
+| Entertainment | An outdoor cinema, a film poster per entry |
+| Rest | The lakeside, a floating lantern per entry |
 | Social media | Fog |
 
-For a new category, the user chooses a place or shares an existing one.
+The valley begins with no buildings: mountains, lake, grass and mist. The first entry in a category creates its place. The category decides, never the text.
+
+For a new category, the user picks from a few places with a preview, or joins an existing one. It can be changed later without losing entries. Adding, editing or deleting one entry changes only its own piece.
 
 - Every object is one real entry. Its size comes from minutes. Tapping it shows the sentence and the date. An entry without minutes gets the smallest size, never a guess.
 - Zooming goes from the valley, through a window, into a warm room of shelves, to one book with the sentence on it.

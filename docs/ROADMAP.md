@@ -33,10 +33,10 @@ One step at a time. After each: run the tests, deploy, list what is unfinished, 
 ### Step 3: World (moved to January, built on a separate branch)
 The flat landscape and the 2.5D town prototype were both dropped on December 30, 2026. The world is now a realistic 3D valley. It stays hidden until it is ready, and will include everything logged from January 1. Each stage stops for the user's OK.
 
-1. One view, the library across the lake at dusk, in grey shapes (CURRENT for the world)
-2. Materials, light, water and mist on that one view. Compare with the reference photos, list the five least realistic things and fix them, three times
-3. January 1 (one small lit room, one book), the library interior, and the fog
-4. The other places, then the settings, goals and Wrapped links. Show any database change before making it
+1. One view, the library across the lake at dusk, in grey shapes (done)
+2. Materials, light, water and mist on that one view. Compare with the reference photos, list the five least realistic things and fix them, three times (done)
+3. The empty start, every place planned in grey, exploring, the library interior, and the fog (built on the branch `valley`, waiting for the user's OK. CURRENT for the world)
+4. Real materials for the other places, then showing a new piece after saving, light by local time, goals and Wrapped links. The database change is written but not applied
 
 Rules: separate branch, test database only, and no changes to the live log or its data.
 
@@ -60,7 +60,8 @@ Lives only in a separate test account, clearly named. It must never be added to 
 
 ### Data model
 - `profiles`: time zone, world on or off
-- `categories`: name, colour, world area, hidden (the world will need more here: place, direction, weekly target)
+- `categories`: name, colour, world area, hidden. With the world: place, direction, weekly target
+- `world_pieces`, `world_places` (with the world, not live yet): the permanent spot of each entry
 - `goals`: name, starting point, target, target date, status
 - `goal_changes`: goal, date, what changed
 - `activities`: local date, text, category, minutes, goal, note, created and updated times

@@ -42,7 +42,8 @@ declare
   first_free integer;
   how_many integer;
 begin
-  select c.place into to_place from public.categories c where c.id = of_category and c.user_id = owner;
+  -- "for share": if this category is being moved right now, wait and use its new place.
+  select c.place into to_place from public.categories c where c.id = of_category and c.user_id = owner for share;
   if to_place is null then return; end if;
 
   -- The row lock makes two saves at the same moment wait for each other.
