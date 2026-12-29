@@ -64,7 +64,7 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
 /** Plain grey, for everything whose look is not approved yet. It still sits in the same light and mist. */
 export const clay = (tone: number) => solid("diffuseColor.rgb *= uClay * vec3(1., .985, .96);", { uClay: { value: tone } });
 /** The piece you are looking at: paler, with a little warm light of its own. */
-export const bright = () => solid("diffuseColor.rgb = vec3(.95, .74, .48); shade = 2.6; diffuseColor.rgb += max(0., .5 - nW.y) * .5;");
+export const bright = () => solid("diffuseColor.rgb = vec3(.95, .74, .48); shade = 1.5; diffuseColor.rgb *= .75 + max(0., .5 - nW.y) * .4;");
 /** The whole ground in grey, darker under water. */
 export const greyLand = () => solid("diffuseColor.rgb = mix(vec3(.2), vec3(.36), smoothstep(-.4, .3, vW.y)) * mix(1., 1.7, smoothstep(300., 700., vW.y)); if (v_fan.x < -1.) discard;", {}, {}, "attribute vec3 fan;");
 export const greyWater = () => solid("diffuseColor.rgb = vec3(.13, .145, .165); nW = vec3(0., 1., 0.);");

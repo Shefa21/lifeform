@@ -1,7 +1,7 @@
 "use client";
 // The whole valley: land, forest, shore, lake, light and film. What entries build stands in Town.tsx.
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, Euler, HalfFloatType, IcosahedronGeometry, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, OrthographicCamera, PlaneGeometry, Quaternion,
   RepeatWrapping, Scene as World, SRGBColorSpace, TextureLoader, Vector3, Vector4, WebGLRenderTarget, type DirectionalLight, type Group, type InstancedMesh, type Material, type Texture, type WebGLRenderer,
@@ -25,11 +25,11 @@ const Away = createContext(false);
 // ---- Quality: starts from a guess, then steps down if frames come too slowly ----
 export type Tier = "high" | "medium" | "low" | "lowest";
 const TIERS = {
-  high: { dpr: 2, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, shadow: 2048, calm: false, rows: 1 },
-  medium: { dpr: 1.4, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, shadow: 2048, calm: false, rows: 2 },
-  low: { dpr: 1, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, shadow: 1024, calm: true, rows: 2 },
+  high: { dpr: 2, pixels: 2e6, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, shadow: 2048, calm: false, rows: 1 },
+  medium: { dpr: 1.4, pixels: 9e5, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, shadow: 2048, calm: false, rows: 2 },
+  low: { dpr: 1, pixels: 5e5, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, shadow: 1024, calm: true, rows: 2 },
   // The same as low, drawn smaller and enlarged
-  lowest: { dpr: 0.72, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, shadow: 1024, calm: true, rows: 2 },
+  lowest: { dpr: 0.72, pixels: 3e5, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, shadow: 1024, calm: true, rows: 2 },
 };
 const ORDER: Tier[] = ["high", "medium", "low", "lowest"];
 type Quality = (typeof TIERS)[Tier];
@@ -336,7 +336,9 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     c.addPass(new RenderPass(scene, camera));
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY });
     grain.blendMode.opacity.value = 0.035;
-    c.addPass(new EffectPass(camera, new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, intensity: 0.62, radius: 0.74 }), new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), new VignetteEffect({ offset: 0.28, darkness: 0.42 }), grain));
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), edges = new VignetteEffect({ offset: 0.28, darkness: 0.42 });
+    // The glow costs as much as half the picture on a weak computer, so the two low levels go without it
+    c.addPass(q.calm ? new EffectPass(camera, tone, edges, grain) : new EffectPass(camera, new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, intensity: 0.62, radius: 0.74 }), tone, edges, grain));
     return c;
   }, [gl, scene, camera, q]);
   useEffect(() => () => composer.dispose(), [composer]);
@@ -354,7 +356,7 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     if (s.frames < 8 || dt > 0.34) return;
     s.took.push(dt);
     const middle = () => [...s.took].sort((a, b) => a - b)[s.took.length >> 1];
-    if ((s.took.length === 10 && middle() > 0.06) || (s.took.length === 45 && middle() > 0.036)) { s.took = []; onSlow(); }
+    if ((s.took.length === 10 && q.dpr > 1 && middle() > 0.06) || (s.took.length === 45 && middle() > 0.036)) { s.took = []; onSlow(); }
     else if (s.took.length >= 45) s.took = [];
   }, 1);
   return null;
@@ -401,11 +403,19 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
   );
 }
 
+/** Draws no more pixels than the level allows, however large the screen is. */
+const onResize = (f: () => void) => { addEventListener("resize", f); return () => removeEventListener("resize", f); };
+const sharpness = (q: Quality) => Math.round(100 * Math.min(q.dpr, Math.max(1, devicePixelRatio), Math.sqrt(q.pixels / (innerWidth * innerHeight)))) / 100;
+
 const nothing = () => {};
 const guess = (): Tier => {
   const n = navigator as Navigator & { deviceMemory?: number }, small = Math.min(screen.width, screen.height) < 500;
   if ((n.deviceMemory ?? 8) <= 3 || n.hardwareConcurrency <= 4) return "low";
-  return small ? "medium" : "high";
+  if (small) return "medium";
+  // Graphics built into the processor cannot hold the highest level on a large screen
+  const gl = document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return /intel|uhd|iris|radeon\(tm\) graphics|swiftshader|llvmpipe|basic render/i.test(name) ? "medium" : "high";
 };
 
 export default function Valley({ town, travel, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
@@ -413,8 +423,9 @@ export default function Valley({ town, travel, base = "/world/", look = "real", 
   useEffect(() => { let on = true; load(base).then((k) => on && setKit(k)); return () => { on = false; }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
   const q = TIERS[level], slower = useCallback(() => { if (!tier) setLevel((l) => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(l) + 1)]); }, [tier]);
+  const dpr = useSyncExternalStore(onResize, () => sharpness(q), () => 1);
   return (
-    <Canvas shadows="percentage" dpr={q.dpr < 1 ? q.dpr : [1, q.dpr]} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
+    <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
       {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );

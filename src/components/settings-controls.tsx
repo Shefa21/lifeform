@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signOut } from "@/actions/auth";
-import { setTimeZone } from "@/actions/log";
+import { setTimeZone, setWorldOn } from "@/actions/log";
 import { localDate } from "@/lib/dates";
 import { forgetAllDrafts } from "@/lib/draft";
 import { ErrorText } from "./error-text";
@@ -19,6 +19,20 @@ export function TimeZoneSelect({ timeZone, zones }: { timeZone: string; zones: s
         ))}
       </select>
       <p className="hint mt-1.5">Decides when a new day starts. Past activities keep their dates.</p>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+export function WorldSwitch({ on }: { on: boolean }) {
+  const { pending, error, run } = useAction();
+  return (
+    <div>
+      <label className="flex min-h-11 items-center gap-3 font-semibold">
+        <input type="checkbox" className="size-5 accent-river" checked={on} disabled={pending} onChange={(e) => run(() => setWorldOn(e.target.checked))} />
+        World
+      </label>
+      <p className="hint">Your year as a valley, built by what you log. Nothing else depends on it.</p>
       <ErrorText>{error}</ErrorText>
     </div>
   );

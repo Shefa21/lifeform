@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { deleteCategory, saveCategory, setCategoryHidden } from "@/actions/log";
 import { countActivities } from "@/lib/minutes";
@@ -7,7 +8,7 @@ import { NOT_DELETED } from "@/lib/result";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
-export function CategoryRow({ id, name, hidden, activityCount }: { id: string; name: string; hidden: boolean; activityCount: number }) {
+export function CategoryRow({ id, name, hidden, activityCount, world }: { id: string; name: string; hidden: boolean; activityCount: number; /** Where it stands in the valley, when the World is on. */ world: string | null }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(name);
   const { pending, error, run } = useAction();
@@ -26,7 +27,7 @@ export function CategoryRow({ id, name, hidden, activityCount }: { id: string; n
           }}
         >
           <span className={`min-w-0 break-words ${hidden ? "text-ink/75" : ""}`}>{name}</span>
-          {hidden ? <span className="hint">Hidden</span> : null}
+          {hidden || world ? <span className="hint shrink-0">{hidden ? "Hidden" : world}</span> : null}
         </button>
       </li>
     );
@@ -47,6 +48,7 @@ export function CategoryRow({ id, name, hidden, activityCount }: { id: string; n
       </form>
       <p className="hint">{activityCount === 0 ? "No activities" : countActivities(activityCount)}</p>
       <div className="flex flex-wrap gap-x-6">
+        {world ? <Link href={`/settings/categories/${id}`} className="button-quiet">Place in the valley</Link> : null}
         <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => setCategoryHidden(id, !hidden), close)}>
           {hidden ? "Show again" : "Hide"}
         </button>

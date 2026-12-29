@@ -7,10 +7,12 @@ import { fail, SIGNED_OUT, type Result } from "@/lib/result";
 import {
   activitySchema,
   categoryNameSchema,
+  categoryWorldSchema,
   goalSchema,
   idSchema,
   timeZoneSchema,
   type ActivityInput,
+  type CategoryWorld,
   type GoalInput,
 } from "@/lib/schemas";
 import { getSupabase, getUser } from "@/lib/supabase";
@@ -106,6 +108,30 @@ export async function saveCategory(name: string, id: string | null): Promise<Res
   if (error?.code === UNIQUE) return fail("You already have a category with that name. It may be hidden.");
   if (error) return saveFailed("Save category", error);
   if (data.length === 0) return fail("That category was deleted.");
+  refresh();
+  return { ok: true };
+}
+
+/** Where a category builds, and which way the user wants it to go. Entries keep every spot they were ever given. */
+export async function setCategoryWorld(id: string, input: CategoryWorld): Promise<Result> {
+  const parsed = categoryWorldSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  if (!idSchema.safeParse(id).success) return fail("That category doesn't exist.");
+  const supabase = await signedIn();
+  if (!supabase) return fail(SIGNED_OUT);
+  const { data, error } = await supabase.from("categories").update(parsed.data).eq("id", id).select("id");
+  if (error) return saveFailed("Save place", error);
+  if (data.length === 0) return fail("That category was deleted.");
+  refresh();
+  redirect("/settings/categories");
+}
+
+export async function setWorldOn(on: boolean): Promise<Result> {
+  const user = await getUser();
+  if (!user) return fail(SIGNED_OUT);
+  const supabase = await getSupabase();
+  const { error } = await supabase.from("profiles").update({ world_enabled: Boolean(on) }).eq("user_id", user.id);
+  if (error) return fail("That didn't save. Please try again.");
   refresh();
   return { ok: true };
 }

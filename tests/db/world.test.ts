@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { worldSchema } from "@/lib/world";
 import { build, fogOf, PLACE_IDS, STARTING, type Category, type Entry, type PlaceId } from "@/world/town";
 import { createUser, deleteUsers, visitor, type TestUser } from "./setup";
 
-type World = { entries: Entry[]; categories: Category[]; reach: Partial<Record<PlaceId, number>>; fog: { minutes: number; withoutMinutes: number; weeklyTarget: number | null }[] };
-const world = async (u: TestUser, today = "2027-02-10") => { const { data, error } = await u.db.rpc("world_data", { today }); if (error) throw error; return data as World; };
+type World = { entries: Entry[]; categories: Category[]; reach: Partial<Record<PlaceId, number>>; fog: { name: string; minutes: number; withoutMinutes: number; weeklyTarget: number | null }[] };
+const world = async (u: TestUser, today = "2027-02-10") => { const { data, error } = await u.db.rpc("world_data", { today }); if (error) throw error; return worldSchema.parse(data) as World; };
 const add = async (u: TestUser, category: string, text: string, more: object = {}) => {
   const { data, error } = await u.db.from("activities").insert({ local_date: "2027-02-01", text, category_id: u.category(category) ?? category, ...more }).select("id").single();
   if (error) throw error;
@@ -88,7 +89,7 @@ describe("where things stand", () => {
 describe("fog", () => {
   it("adds only this month's minutes from Less categories, up to today", async () => {
     const v = await createUser();
-    expect((await world(v)).fog).toEqual([{ minutes: 0, withoutMinutes: 0, weeklyTarget: null }]);
+    expect((await world(v)).fog).toEqual([{ name: "Social media", minutes: 0, withoutMinutes: 0, weeklyTarget: null }]);
     const social = (more: object) => add(v, "Social media", "scroll", more);
     await social({ local_date: "2027-02-01", minutes: 30 });
     await social({ local_date: "2027-02-10", minutes: 45 });
@@ -96,8 +97,8 @@ describe("fog", () => {
     await social({ local_date: "2027-01-31", minutes: 500 });
     await social({ local_date: "2027-02-11", minutes: 500 });
     await add(v, "Work", "not fog", { minutes: 400 });
-    expect((await world(v)).fog).toEqual([{ minutes: 75, withoutMinutes: 1, weeklyTarget: null }]);
-    expect((await world(v, "2027-03-01")).fog).toEqual([{ minutes: 0, withoutMinutes: 0, weeklyTarget: null }]);
+    expect((await world(v)).fog).toEqual([{ name: "Social media", minutes: 75, withoutMinutes: 1, weeklyTarget: null }]);
+    expect((await world(v, "2027-03-01")).fog).toEqual([{ name: "Social media", minutes: 0, withoutMinutes: 0, weeklyTarget: null }]);
     expect((await world(v)).entries.map((e) => e.text)).toEqual(["not fog"]);
     await v.db.from("categories").update({ weekly_target: 60 }).eq("id", v.category("Social media"));
     const { fog } = await world(v);

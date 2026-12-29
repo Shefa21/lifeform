@@ -131,8 +131,8 @@ language sql stable security invoker set search_path = '' as $$
                    from public.categories c where c.user_id = (select auth.uid())),
     'reach', (select coalesce(jsonb_object_agg(w.place, w.given), '{}'::jsonb)
               from public.world_places w where w.user_id = (select auth.uid()) and w.given > 0),
-    'fog', (select coalesce(jsonb_agg(jsonb_build_object('minutes', f.minutes, 'withoutMinutes', f.without_minutes, 'weeklyTarget', f.weekly_target) order by f.id), '[]'::jsonb)
-            from (select c.id, c.weekly_target, coalesce(sum(a.minutes), 0)::integer as minutes,
+    'fog', (select coalesce(jsonb_agg(jsonb_build_object('name', f.name, 'minutes', f.minutes, 'withoutMinutes', f.without_minutes, 'weeklyTarget', f.weekly_target) order by f.id), '[]'::jsonb)
+            from (select c.id, c.name, c.weekly_target, coalesce(sum(a.minutes), 0)::integer as minutes,
                          (count(a.id) filter (where a.minutes is null))::integer as without_minutes
                   from public.categories c
                   left join public.activities a on a.category_id = c.id and a.user_id = c.user_id

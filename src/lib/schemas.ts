@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLACE_IDS } from "@/world/town";
 import { isDate, isTimeZone } from "./dates";
 import { MAX_MINUTES } from "./minutes";
 
@@ -42,6 +43,13 @@ export type GoalInput = z.input<typeof goalSchema>;
 
 export const categoryNameSchema = z.string().trim().min(1, "Give the category a name.").max(40, "Keep the name under 40 characters.");
 export const idSchema = z.uuid();
+
+export const categoryWorldSchema = z.object({
+  place: z.enum(PLACE_IDS).nullable(),
+  kind: z.enum(["more", "less", "notice"]),
+  weekly_target: z.int("Minutes must be a whole number.").min(1, "The target must be at least 1 minute, or empty.").max(10080, "A week has 10080 minutes.").nullable(),
+});
+export type CategoryWorld = z.input<typeof categoryWorldSchema>;
 export const timeZoneSchema = z.string().max(64).refine(isTimeZone, "Choose a time zone from the list.");
 
 export const emailSchema = z.string().trim().pipe(z.email("Enter your email address."));

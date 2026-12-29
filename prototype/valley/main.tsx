@@ -13,7 +13,7 @@ const YEARS: [Year, string][] = [["empty", "Empty"], ["half", "Half a year"], ["
 
 const expose = (travel: unknown) => { Object.assign(window, { travel }); };
 function Page() {
-  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "heavy") ?? "full"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState("");
+  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "all", "heavy") ?? "full"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState("");
   return (
     <>
       <World town={town} base="./world/" look={look} tier={tier} onEdit={() => { setNote("In the app, this opens the entry to edit. These entries are made up."); setTimeout(() => setNote(""), 5000); }} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
@@ -45,9 +45,12 @@ Object.assign(window, {
     return out.width + "x" + out.height;
   },
   bench(n = 40) {
-    const gl = canvas().getContext("webgl2")!, px = new Uint8Array(4), t: number[] = [];
+    // Reading a pixel back proves the frame is finished, but the reading itself also takes time. It is measured first and taken off
+    const gl = canvas().getContext("webgl2")!, px = new Uint8Array(4), t: number[] = [], w: number[] = [];
+    for (let i = 0; i < 15; i++) { const a = performance.now(); gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); w.push(performance.now() - a); }
+    const wait = w.sort((a, b) => a - b)[7];
     for (let i = 0; i < n; i++) { const a = performance.now(); advance(a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); }
     t.splice(0, 5); t.sort((a, b) => a - b);
-    return { ms: +t[t.length >> 1].toFixed(1), slowest: +t[Math.floor(t.length * 0.95)].toFixed(1), canvas: gl.drawingBufferWidth + "x" + gl.drawingBufferHeight, tier: document.documentElement.dataset.tier };
+    return { ms: +(t[t.length >> 1] - wait).toFixed(1), wait: +wait.toFixed(1), slowest: +(t[Math.floor(t.length * 0.95)] - wait).toFixed(1), canvas: gl.drawingBufferWidth + "x" + gl.drawingBufferHeight, tier: document.documentElement.dataset.tier };
   },
 });

@@ -38,5 +38,7 @@ export const towns = {
   one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, 0); },
   half: () => sample("2027-01-01", "2027-06-30"),
   full: () => sample("2027-01-01", "2027-12-31"),
+  // Every place, for the small pictures people choose from
+  all: () => { const t = sample("2027-01-01", "2027-12-31"), pieces = (id: string, n: number) => Array.from({ length: n }, (_, i): Entry => ({ id: id + i, date: "2027-05-01", text: "Made up", minutes: 20 + ((i * 37) % 160), categoryId: id, goal: null, piece: i })); return { places: { ...t.places, orchard: { reach: 26, pieces: pieces("orchard", 26) }, boats: { reach: 16, pieces: pieces("boats", 16) }, tower: { reach: 90, pieces: pieces("tower", 90) } }, fog: 0 }; },
   heavy: () => sample("2027-01-01", "2027-12-31", 2.6),
 };

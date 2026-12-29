@@ -9,14 +9,14 @@ const tabs = [
   { href: "/wrapped", label: "Wrapped" },
 ];
 
-export function Tabs() {
+export function Tabs({ world }: { world: boolean }) {
   const path = usePathname();
   return (
     <nav
       aria-label="Main"
       className="sticky bottom-0 -mx-5 flex border-t border-lichen bg-mist px-5 pb-[env(safe-area-inset-bottom)] md:static md:mx-0 md:gap-8 md:border-t-0 md:border-b md:px-0 md:pt-6"
     >
-      {tabs.map(({ href, label }) => {
+      {(world ? [...tabs, { href: "/world", label: "World" }] : tabs).map(({ href, label }) => {
         const current = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link

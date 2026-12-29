@@ -50,11 +50,11 @@ export const requireUser = cache(async () => {
   const user = await getUser();
   if (!user) redirect("/sign-in");
   const supabase = await getSupabase();
-  const { data, error } = await supabase.from("profiles").select("time_zone").maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("time_zone, world_enabled").maybeSingle();
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   // The account was deleted but its cookie is still around.
   if (!data) redirect("/sign-in");
-  return { ...user, timeZone: data.time_zone as string, supabase };
+  return { ...user, timeZone: data.time_zone as string, worldOn: data.world_enabled as boolean, supabase };
 });
 
 export function siteUrl() {

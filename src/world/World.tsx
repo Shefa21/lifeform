@@ -1,6 +1,6 @@
 "use client";
 // The World: the valley, and the few words over it.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { PLACE_IDS, PLACES, type Entry, type Town } from "./town";
 import { Travel } from "./travel";
 import Valley, { type Look, type Tier } from "./Valley";
@@ -9,7 +9,7 @@ import css from "./world.module.css";
 const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const minutesText = (m: number | null) => (m === null ? "No time given" : m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
-export default function World({ town, base, look, tier, onEdit, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; onEdit: (e: Entry) => void; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
+export default function World({ town, base, look, tier, home, onEdit, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; /** What stands at the top while the whole valley is shown, such as the way out. */ home?: ReactNode; onEdit: (e: Entry) => void; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
   const [travel] = useState(() => new Travel({ yaw: 0.05, pitch: 0.112 }, town));
   const [, redraw] = useReducer((n: number) => n + 1, 0), [open, setOpen] = useState(false), [ready, setReady] = useState(false), first = useRef(true);
   useEffect(() => travel.watch(redraw), [travel]);
@@ -26,6 +26,7 @@ export default function World({ town, base, look, tier, onEdit, onReady, onTier,
       </div>
       {!ready && <p className={css.wait}>Opening the valley…</p>}
       <div className={css.top}>
+        {!at && home}
         {at && <button className={css.button} onClick={() => travel.back()}>‹ Back</button>}
         {at && stop !== "place" && <button className={css.button} onClick={() => travel.whole()}>Whole valley</button>}
       </div>

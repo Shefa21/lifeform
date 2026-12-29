@@ -7,7 +7,7 @@
 .top { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: flex; gap: 8px; }
 .bottom { position: absolute; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
 .bottom button, .bottom article { pointer-events: auto; }
-.button, .main { min-height: 48px; padding: 0 18px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.button, .main { display: inline-flex; align-items: center; text-decoration: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
 .button { background: rgb(22 25 38 / 0.72); color: #fff; }
 .main { background: #ffd9a0; color: #221c14; }
 .button:hover { background: rgb(40 45 64 / 0.85); }
