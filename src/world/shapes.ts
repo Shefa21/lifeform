@@ -305,13 +305,13 @@ export function reeds(seed: number, count: number, spread: number) {
   const r = rng(seed * 53), l = new Leaves();
   for (let i = 0; i < count; i++) {
     const a = r() * 6.28, d = Math.sqrt(r()) * spread, p = new Vector3(Math.cos(a) * d, -0.05, Math.sin(a) * d), tall = 0.55 + r() * 0.45, dry = r() < 0.3;
-    blade(l, r, p, tall, 0.011 + r() * 0.007, 0.06 + r() * r() * 0.7, r() * 6.28, [0.03, 0.04, 0.016], dry ? [0.25, 0.19, 0.1] : [0.09, 0.135, 0.045], 0.4, 5);
-    if (i % 4 === 0) { // a bulrush
-      const lean = (r() - 0.5) * 0.1, top = tall * 1.02, at = (y: number) => p.clone().add(new Vector3(lean * y * y, y, lean * 0.4 * y));
+    blade(l, r, p, tall, 0.011 + r() * 0.007, 0.1 + r() * 0.95, r() * 6.28, [0.03, 0.04, 0.016], dry ? [0.25, 0.19, 0.1] : [0.09, 0.135, 0.045], 0.4, 5);
+    if (i % 9 === 0) { // a bulrush
+      const lean = (r() - 0.5) * 0.42, top = tall * (0.78 + r() * 0.3), long = 0.05 + r() * 0.06, at = (y: number) => p.clone().add(new Vector3(lean * y * y, y, lean * 0.4 * y));
       for (const t of [0, 1.05, 2.1]) {
         const s = new Vector3(Math.cos(t), 0, Math.sin(t)), n = new Vector3(-s.z, 0.1, s.x);
         l.strip([at(0), at(top * 0.5), at(top + 0.05)], [s], [0.0045, 0.004, 0.0022], () => n.clone(), () => [0, 1], (k) => [0.07 + k * 0.05, 0.08 + k * 0.04, 0.035]);
-        l.strip([at(top - 0.105), at(top - 0.095), at(top - 0.02), at(top - 0.01)], [s], [0.004, 0.0145, 0.0145, 0.004], (v) => v.clone().sub(at(v.y - p.y)).add(n.clone().multiplyScalar(0.01)), () => [0, 1], () => [0.075, 0.036, 0.016]);
+        l.strip([at(top - 0.02 - long), at(top - 0.01 - long), at(top - 0.02), at(top - 0.01)], [s], [0.004, 0.0145, 0.0145, 0.004], (v) => v.clone().sub(at(v.y - p.y)).add(n.clone().multiplyScalar(0.01)), () => [0, 1], () => [0.075, 0.036, 0.016]);
       }
     }
   }

@@ -20,8 +20,9 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
   }
   float steep = sqrt(max(0., 1. - nW.y * nW.y)) / max(nW.y, .05), size = mix(6., 62., far);
   vec3 b = pow(abs(nW), vec3(3.)); b /= b.x + b.y + b.z;
-  vec4 rk = texture2D(uRock, vW.zy / size) * b.x + texture2D(uRock, vW.xy / size) * b.z + texture2D(uRock, vW.xz / size) * b.y;
-  if (far < 1.) { // close cliffs: a second, larger layer breaks up the pattern
+  vec4 rk = vec4(.3, .3, .3, .6); // on level ground near you there is no rock to see
+  if (far > 0. || steep > .4) rk = texture2D(uRock, vW.zy / size) * b.x + texture2D(uRock, vW.xy / size) * b.z + texture2D(uRock, vW.xz / size) * b.y;
+  if (far < 1. && steep > .5) { // close cliffs: a second, larger layer breaks up the pattern
     vec4 r2 = texture2D(uRock, vW.zy * vec2(.8, 1.) / 19. + .37) * b.x + texture2D(uRock, vW.xy * vec2(.8, 1.) / 19. + .37) * b.z + texture2D(uRock, vW.zx / 19.) * b.y;
     rk = mix(rk, vec4(r2.rgb * (.55 + rk.a * .75), mix(r2.a, rk.a, .4)), .68 * (1. - far)); rk.rgb *= mix(.62, 1.12, macro.g);
   }
@@ -41,7 +42,7 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
     ms.rgb = mix(vec3(dot(ms.rgb, vec3(.3, .6, .1))), ms.rgb, .72) * mix(vec3(.3, .37, .27), vec3(.56, .54, .4), smoothstep(.3, .7, macro.g)) * mix(.72, 1.2, texture2D(uNoise, vW.xz * .031).b);
     float wp = smoothstep(.34, .06, y + (patchy.r - .5) * .34) * 1.6, ws = smoothstep(.5, .72, patchy.g * .55 + macro.b * .5) * 1.1 + smoothstep(.75, .25, y) * .55; ws *= mix(1., .3, smoothstep(14., 46., R)); float wr = smoothstep(.72, 1.5, steep + (patchy.g - .5) * .7) * 1.5;
     vec4 a = vec4(ms.a + .35, so.a + ws - .15, pb.a + wp - .5, rk.a + wr - .6); float top = max(max(a.x, a.y), max(a.z, a.w)) - .14; a = max(a - top, 0.); a /= dot(a, vec4(1.));
-    vec3 nearCol = ms.rgb * a.x + so.rgb * mix(.6, .4, smoothstep(9., 24., R)) * a.y + pb.rgb * mix(.46, .3, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
+    vec3 nearCol = ms.rgb * a.x + so.rgb * mix(.6, .4, smoothstep(9., 24., R)) * a.y + pb.rgb * mix(.34, .28, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
     nearCol *= mix(1., .5, smoothstep(60., 110., R));
     col = mix(nearCol, col, far);
     nW = tilt(nW, vW, h, .085 * (1. - far) * smoothstep(60., 8., R) + .0001);
@@ -129,7 +130,7 @@ export const paper = () => new ShaderMaterial({
     w = modelMatrix * w; vW = w.xyz; vNW = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `varying vec3 vW, vNW, vP; ${AIR}
     void main(){ float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
-      gl_FragColor = vec4(airAt(mix(vec3(1.5, .42, .08), vec3(4.6, 2.35, .85), k * k) * rib * (1. - .25 * vP.y), vW), 1.); }`,
+      gl_FragColor = vec4(airAt(mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), k * k) * rib * (1. - .25 * vP.y), vW), 1.); }`,
 });
 
 export const dome = (sky: Texture) => new ShaderMaterial({
@@ -170,7 +171,7 @@ export function lake(p: Pictures, size: number, every: number) {
           vec2 q = u.xy / u.w + vec2(n.x * .03, n.y * .075) * mix(1., .4, smoothstep(10., 150., L)); float s = (.0016 + .0036 * wind) * (.45 + 1.1 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453));
           vec3 c = texture2D(tDiffuse, q).rgb * .28;
           c += (texture2D(tDiffuse, q + vec2(0., s)).rgb + texture2D(tDiffuse, q - vec2(0., s)).rgb) * .2 + (texture2D(tDiffuse, q + vec2(0., s * 2.4)).rgb + texture2D(tDiffuse, q - vec2(0., s * 2.4)).rgb) * .16;
-          float body = 1. - exp(-max(deep, 0.) * 1.5); vec3 inside = vec3(.016, .046, .048) * skyLight(vec3(0., 1., 0.)) * 3.;
+          float body = 1. - exp(-max(deep, 0.) * 1.5); vec3 inside = vec3(.022, .036, .03) * skyLight(vec3(0., 1., 0.)) * 3.;
           // Foam and wet film where small waves meet the shore
           float lap = sin(uTime * .8 + texture2D(uNoise, vW.xz * .09).r * 16.) * .018, lace = texture2D(uNoise, vW.xz * 1.9 + n * .6).g * .6 + texture2D(uNoise, vW.xz * 5.3 - n).r * .5;
           float foam = smoothstep(.075, .01, abs(deep - .035 + lap)) * smoothstep(.5, .72, lace) * .5 * edge.x * edge.y;

@@ -23,12 +23,15 @@ export type Look = "grey" | "real";
 const Away = createContext(false);
 
 // ---- Quality: starts from a guess, then steps down if frames come too slowly ----
-export type Tier = "high" | "medium" | "low";
+export type Tier = "high" | "medium" | "low" | "lowest";
 const TIERS = {
-  high: { dpr: 2, mirror: 1024, every: 1, samples: 4, grass: 1, shadow: 2048, calm: false, rows: 1 },
-  medium: { dpr: 1.5, mirror: 512, every: 2, samples: 4, grass: 0.6, shadow: 2048, calm: false, rows: 2 },
-  low: { dpr: 1, mirror: 384, every: 2, samples: 0, grass: 0.35, shadow: 1024, calm: true, rows: 2 },
+  high: { dpr: 2, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, shadow: 2048, calm: false, rows: 1 },
+  medium: { dpr: 1.4, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, shadow: 2048, calm: false, rows: 2 },
+  low: { dpr: 1, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, shadow: 1024, calm: true, rows: 2 },
+  // The same as low, drawn smaller and enlarged
+  lowest: { dpr: 0.72, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, shadow: 1024, calm: true, rows: 2 },
 };
+const ORDER: Tier[] = ["high", "medium", "low", "lowest"];
 type Quality = (typeof TIERS)[Tier];
 
 // ---- Loading ----
@@ -78,9 +81,11 @@ function Many({ geometry, material, spots, home, shadow = false, layer = 0, part
     const m = new Matrix4(), q = new Quaternion(), e = new Euler(), mesh = ref.current!;
     spots.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt ?? 0, p.turn ?? 0, (p.tilt ?? 0) * 0.6)), new Vector3(p.s * (p.wide ?? 1), p.s, p.s * (p.wide ?? 1)))));
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere(); // so that it is skipped when out of view
+    mesh.boundingSphere!.radius += 2;
   }, [spots]);
   if (!spots.length) return null;
-  return <instancedMesh ref={ref} args={[own, material, spots.length]} count={Math.ceil((away ? spots.length : (home ?? spots.length)) * part)} layers={layer} castShadow={shadow} receiveShadow frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[own, material, spots.length]} count={Math.ceil((away ? spots.length : (home ?? spots.length)) * part)} layers={layer} castShadow={shadow} receiveShadow />;
 }
 
 const bearing = (p: { x: number; z: number }) => Math.abs(Math.atan2(p.x, 0.2 - p.z));
@@ -123,13 +128,13 @@ const card = (half: number) => {
 };
 
 // Trees stand where trees would: in stands, thinner on steep rock, none on the peaks or among the buildings.
-function plant(ground: Ground, seen: number) {
+function plant(ground: Ground, share: number) {
   const wide = 2.1;
-  const r = rng(91), firs: Spot[] = [], broad: Spot[] = [], tries = Math.round(72000 * wide);
+  const r = rng(91), firs: Spot[] = [], broad: Spot[] = [], tries = Math.round(72000 * wide * share);
   for (let i = 0; i < tries; i++) {
     const a = (r() - 0.5) * 2 * wide, d = 62 + Math.pow(r(), 0.72) * 1900, x = Math.sin(a) * d, z = -Math.cos(a) * d, pick = r(), size = r();
     const stand = noise2(x * 0.011 + 7, z * 0.011) * 0.65 + noise2(x * 0.043, z * 0.043 + 5) * 0.35;
-    if (Math.abs(a) > 1 && r() < 0.5) continue; // only seen while travelling
+    if ((Math.abs(a) > 1 && r() < 0.62) || (d > 900 && r() < 0.45)) continue; // far ones are specks, and those far aside are only seen while travelling
     if (stand < 0.33 + (d < 300 ? 0.1 : -0.05 * smooth(300, 800, d)) + r() * 0.1) continue;
     if (d < 520) { if (shoreDistance(x, z) < 4 || isClear(x, z)) continue; }
     const y = ground.at(x, z), line = 350 + noise2(x * 0.004, z * 0.004) * 170;
@@ -145,13 +150,14 @@ function plant(ground: Ground, seen: number) {
     broad.push({ x, y: y - s * 0.34, z, s, wide: 1.1 + r() * 0.5, tint: [r() * 0.3, r() * 0.5, 0], sun: 0 });
   }
   const near = (p: Spot, q: Spot) => p.x * p.x + p.z * p.z - q.x * q.x - q.z * q.z; // nearest first, so hidden ones cost little
-  const inView = (p: Spot) => bearing(p) < seen + 0.03;
-  return { firs: split(firs.sort(near), inView), broad: split(broad.sort(near), inView) };
+  // Slices, nearest ones first
+  const slice = (list: Spot[], n: number) => { const out: Spot[][] = Array.from({ length: n * 2 }, () => []); for (const p of list.sort(near)) out[Math.min(n - 1, Math.floor((Math.atan2(p.x, -p.z) / 2.1 / 2 + 0.5) * n)) + (p.x * p.x + p.z * p.z < 90000 ? 0 : n)].push(p); return out.filter((l) => l.length); };
+  return { firs: slice(firs, 14), broad: slice(broad, 5) };
 }
 
-function Forest({ kit, wide, grey }: { kit: Kit; wide: number; grey: boolean }) {
+function Forest({ kit, grey, share }: { kit: Kit; grey: boolean; share: number }) {
   const gl = useThree((s) => s.gl);
-  const { firs, broad } = useMemo(() => plant(kit.ground, wide), [kit, wide]);
+  const { firs, broad } = useMemo(() => plant(kit.ground, share), [kit, share]);
   const make = useMemo(() => {
     const map = kit.pictures.foliage, firTrees = [fir(41, 25, 0.175), fir(43, 21, 0.2), fir(47, 28, 0.15), fir(53, 19, 0.165)], oaks = [oak(2, 7, 150, 0.15), oak(3, 6, 130, 0.16), oak(5, 8, 150, 0.14), oak(8, 6, 120, 0.17)];
     const a = portraits(gl, firTrees, map, 0.26), b = portraits(gl, oaks, map, 0.52);
@@ -163,11 +169,11 @@ function Forest({ kit, wide, grey }: { kit: Kit; wide: number; grey: boolean }) 
   const on = (x: number, z: number, s: number, turn: number, wideness = 1, tint: [number, number, number] = [1, 1, 1]): Spot => ({ x, y: height(x, z) - 0.15, z, s, turn, wide: wideness, tint });
   const spots = useMemo(() => ({ hero: TALL.map((l) => l.map(([x, z, s, t, w]) => on(x, z, s, t, w))), shade: SHADE.map(([x, z, s, t, w], i) => [on(x, z, s, t, w, [[0.36, 0.43, 0.4], [0.38, 0.43, 0.36]][i] as [number, number, number])]) }), []);
   const plain = useMemo(() => { const cone = new ConeGeometry(0.17, 0.92, 7), ball = new IcosahedronGeometry(0.42, 1), m = clay(0.3); cone.translate(0, 0.52, 0); ball.translate(0, 0.58, 0); return { cone, ball, m }; }, []);
-  if (grey) return <group><Many geometry={plain.cone} material={plain.m} {...firs} /><Many geometry={plain.ball} material={plain.m} {...broad} />{spots.hero.map((l, i) => <Many key={i} geometry={plain.cone} material={plain.m} spots={l} shadow />)}{spots.shade.map((l, i) => <Many key={i} geometry={plain.ball} material={plain.m} spots={l} shadow />)}{make.shade.map((t, i) => <Many key={`w${i}`} geometry={t.wood} material={plain.m} spots={spots.shade[i]} />)}</group>;
+  if (grey) return <group>{firs.map((l, i) => <Many key={`f${i}`} geometry={plain.cone} material={plain.m} spots={l} />)}{broad.map((l, i) => <Many key={`b${i}`} geometry={plain.ball} material={plain.m} spots={l} />)}{spots.hero.map((l, i) => <Many key={i} geometry={plain.cone} material={plain.m} spots={l} shadow />)}{spots.shade.map((l, i) => <Many key={i} geometry={plain.ball} material={plain.m} spots={l} shadow />)}{make.shade.map((t, i) => <Many key={`w${i}`} geometry={t.wood} material={plain.m} spots={spots.shade[i]} />)}</group>;
   return (
     <group>
-      <Many geometry={make.firCard} material={make.firPic} {...firs} />
-      <Many geometry={make.oakCard} material={make.oakPic} {...broad} />
+      {firs.map((l, i) => <Many key={`f${i}`} geometry={make.firCard} material={make.firPic} spots={l} />)}
+      {broad.map((l, i) => <Many key={`b${i}`} geometry={make.oakCard} material={make.oakPic} spots={l} />)}
       {make.hero.map((t, i) => <group key={i}><Many geometry={t.leaf} material={make.needles} spots={spots.hero[i]} shadow /><Many geometry={t.wood} material={make.wood} spots={spots.hero[i]} shadow /></group>)}
       {/* The two trees the lamps hang from */}
       {make.shade.map((t, i) => <group key={i}><Many geometry={t.leaf} material={make.leaves} spots={spots.shade[i]} shadow /><Many geometry={t.wood} material={make.wood} spots={spots.shade[i]} shadow /></group>)}
@@ -178,12 +184,19 @@ function Forest({ kit, wide, grey }: { kit: Kit; wide: number; grey: boolean }) 
 // ---- Shore ----
 const BIG: [number, number, number][] = [[1.5, -6.5, 0.36], [2.35, -7.6, 0.58], [0.72, -6.1, 0.2], [3.2, -8.8, 0.62], [1.7, -9.4, 0.27], [0.15, -7.3, 0.17], [2.9, -11.6, 0.42], [-3.9, -13.5, 0.5], [-5.2, -21, 0.7]];
 function shore(wide: number) {
-  const r = rng(17), rocks: Spot[][] = Array.from({ length: 8 }, () => []), pebbles: Spot[][] = [[], [], []], sedge: Spot[][] = [[], [], []], grass: Spot[][] = [[], [], []], meadow: Spot[][] = [[], []], lupins: Spot[][] = [[], [], []], daisies: Spot[][] = [[], [], []];
+  const r = rng(17), rocks: Spot[][] = Array.from({ length: 8 }, () => []), pebbles: Spot[][] = [[], [], []], sedge: Spot[][] = [[], [], []], grass: Spot[][] = [[], [], []], meadow: Spot[][] = [[], [], [], []], lupins: Spot[][] = [[], [], []], daisies: Spot[][] = [[], [], []];
   const spread = (w: number) => { const a = r() * 6.3, d = Math.sqrt(-Math.log(1 - r() * 0.95)) * w; return [Math.cos(a) * d, Math.sin(a) * d]; };
   BIG.forEach(([x, z, s], i) => rocks[(i * 3) % 8].push({ x, y: Math.max(-0.1, height(x, z)) + s * 0.16, z, s: s * 1.15, turn: i * 1.9, tilt: 0.12 * ((i % 3) - 1) }));
   for (let i = 0; i < 560; i++) {
     const c = BIG[(r() * 5) | 0], a = r() * 6.3, d = Math.pow(r(), 0.7) * 2.6, by = i < 330, x = by ? c[0] + Math.cos(a) * d : 0.2 + Math.pow(r(), 0.8) * 5.2, z = by ? c[1] + Math.sin(a) * d * 0.8 + 0.8 : -2.2 - r() * 3.8, s = 0.02 + Math.pow(r(), 3.2) * 0.15, y = height(x, z);
     if (y > -0.2 && x > -0.35 + r() * 0.6) rocks[i % 8].push({ x, y: y + s * 0.22, z, s, turn: r() * 6, tilt: (r() - 0.5) * 0.7 });
+  }
+  // Loose pebbles, so the beach is made of stones and not of a picture of stones
+  for (let i = 0; i < 9000 && pebbles[1].length < 760; i++) {
+    const x = -4.5 + r() * 11.5, z = -1.9 - r() * 6.5, y = height(x, z);
+    if (y < -0.13 || y > 0.42 - noise2(x * 1.7, z * 1.7) * 0.3) continue;
+    const s = 0.016 + Math.pow(r(), 2.6) * 0.062;
+    pebbles[1 + (i % 2)].push({ x, y: y + s * 0.3, z, s, turn: r() * 6.3, tilt: (r() - 0.5) * 0.6, wide: 1 + r() * 0.5 });
   }
   for (let i = 0; i < 90; i++) { const x = -10 + r() * 50, z = -108 - r() * 34, d = shoreDistance(x, z); if (Math.abs(d) < 2.6) rocks[i % 8].push({ x, y: Math.max(-0.1, height(x, z)), z, s: 0.4 + r() * r() * 1.5, turn: r() * 6, tilt: (r() - 0.5) * 0.4 }); }
   for (let i = 0; i < 260; i++) { const x = -14 + r() * 15, z = -12 - r() * 48, d = shoreDistance(x, z); if (Math.abs(d - 0.4) < 1.3) rocks[i % 8].push({ x, y: Math.max(-0.1, height(x, z)) + 0.02, z, s: 0.1 + r() * r() * 0.5, turn: r() * 6, tilt: (r() - 0.5) * 0.5 }); }
@@ -201,8 +214,8 @@ function shore(wide: number) {
     if ( height(x, z) < 0.14) continue;
     const place = PLAN.path.clear.some(([a, b], k) => { const [c, e] = PLAN.path.clear[Math.min(k + 1, PLAN.path.clear.length - 1)]; return [0, 0.25, 0.5, 0.75].some((t) => Math.hypot(x - a - (c - a) * t, z - b - (e - b) * t) < 0.95); }) ? "path" : Math.abs(x + 16.5) < 6.6 && Math.abs(z + 30) < 4.6 ? "garden" : undefined;
     // Taller where it is damp, short and dry in between, with single stems standing out
-    const lush = smooth(0.35, 0.7, noise2(x * 0.13 + 8, z * 0.13)), s = ((lib ? 0.3 : 0.12) + lush * 0.3 + Math.pow(r(), 5) * 0.75) * (0.7 + noise2(x * 0.5, z * 0.5) * 0.6);
-    meadow[i % 2].push({ place, x, y: height(x, z), z, s, turn: r() * 6.3, wide: Math.min(2.2, 0.62 / s), tint: lush > 0.5 ? [0.6 + r() * 0.35, 0.8 + r() * 0.3, 0.68 + r() * 0.3] : [0.85 + r() * 0.3, 0.8 + r() * 0.2, 0.66 + r() * 0.24] });
+    const lush = smooth(0.35, 0.7, noise2(x * 0.13 + 8, z * 0.13)), s = ((lib ? 0.3 : 0.12) + lush * 0.3 + Math.pow(r(), 5) * 0.4) * (0.7 + noise2(x * 0.5, z * 0.5) * 0.6);
+    meadow[(i % 2) + (lib ? 2 : 0)].push({ place, x, y: height(x, z), z, s, turn: r() * 6.3, wide: Math.min(2.2, 0.62 / s), tint: lush > 0.5 ? [0.6 + r() * 0.35, 0.8 + r() * 0.3, 0.68 + r() * 0.3] : [0.85 + r() * 0.3, 0.8 + r() * 0.2, 0.66 + r() * 0.24] });
   }
   const colours: [number, number, number][] = [[0.12, 0.075, 0.2], [0.19, 0.085, 0.155], [0.085, 0.085, 0.2], [0.27, 0.16, 0.21], [0.17, 0.115, 0.24], [0.13, 0.06, 0.15]];
   const beds: [number, number, number, number][] = [[-0.98, -3.75, 0.2, 5], [-1.75, -4.1, 0.34, 7], [-3.2, -5.4, 0.6, 9], [2.35, -4.5, 0.3, 5], [3.6, -5, 0.5, 8], [-9.6, -33, 1.6, 16], [-3.4, -41.5, 0.8, 9], [-13.5, -38, 2, 14]];
@@ -211,7 +224,7 @@ function shore(wide: number) {
   // Small stones need little detail, and what this screen can never show is left out
   for (const list of rocks) for (let i = list.length - 1; i >= 0; i--) if (list[i].s < 0.13 || list[i].s < -list[i].z * 0.014) pebbles[i % 3].push(...list.splice(i, 1));
   const seen = (list: Spot[]) => split(list, (p) => bearing(p) < wide * 0.62 + 2.2 / Math.hypot(p.x, p.z));
-  return { rocks: rocks.map(seen), pebbles: pebbles.map(seen), sedge: sedge.map(seen), grass: grass.map(seen), meadow: meadow.map(seen), lupins: lupins.map(seen), daisies: daisies.map(seen) };
+  return { rocks: rocks.map(seen), pebbles: pebbles.map(seen), sedge: sedge.map(seen), grass: grass.map(seen), meadow: meadow.map((l) => split(l, (p) => p.z > -75 && bearing(p) < wide * 0.62 + 2.2 / Math.hypot(p.x, p.z))), lupins: lupins.map(seen), daisies: daisies.map(seen) };
 }
 
 // Soft dark patches where things touch the ground
@@ -252,10 +265,10 @@ function Shore({ kit, spots, q, grey, town }: { kit: Kit; spots: ReturnType<type
   return (
     <group>
       {spots.rocks.map((s, i) => <Many key={`r${i}`} geometry={make.stones[i]} material={make.rock} {...s} shadow />)}
-      {spots.pebbles.map((s, i) => <Many key={`p${i}`} geometry={make.pebbles[i]} material={make.rock} {...s} layer={1} />)}
+      {spots.pebbles.map((s, i) => <Many key={`p${i}`} geometry={make.pebbles[i]} material={make.rock} {...s} layer={1} part={q.grass} />)}
       {spots.sedge.map((s, i) => <Many key={`s${i}`} geometry={make.sedge[i]} material={make.stems} {...s} />)}
       {spots.grass.map((s, i) => <Many key={`g${i}`} geometry={make.tufts[i]} material={make.blades} {...s} layer={1} part={q.grass} />)}
-      {meadow.map((s, i) => <Many key={`m${i}`} geometry={make.far[i]} material={make.blades} {...s} layer={1} part={q.grass} />)}
+      {meadow.map((s, i) => <Many key={`m${i}`} geometry={make.far[i % 2]} material={make.blades} spots={s.spots} home={i > 1 && q.grass === 1 ? undefined : s.home} layer={1} part={q.grass} />)}
       {spots.lupins.map((s, i) => <Many key={`l${i}`} geometry={make.lupins[i]} material={make.petals} {...s} layer={1} />)}
       {spots.daisies.map((s, i) => <Many key={`d${i}`} geometry={make.daisies[i]} material={make.petals} {...s} layer={1} />)}
     </group>
@@ -322,8 +335,13 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     composer.render(dt);
     s.frames++;
     if (!s.told && s.frames > 1) { s.told = true; onReady(); }
-    // After a second to settle, take 60 honest frames. Gaps over a fifth of a second mean the tab was asleep, not slow
-    if (s.frames > 20 && s.took.length < 60 && dt < 0.2 && s.took.push(dt) === 60 && s.took.sort((a, b) => a - b)[36] > 0.034) onSlow();
+    // Keep watching the speed: 10 frames are enough to see that it is far too slow, 45 to see that it is a little slow.
+    // Gaps over a third of a second mean the tab was asleep, not slow
+    if (s.frames < 8 || dt > 0.34) return;
+    s.took.push(dt);
+    const middle = () => [...s.took].sort((a, b) => a - b)[s.took.length >> 1];
+    if ((s.took.length === 10 && middle() > 0.06) || (s.took.length === 45 && middle() > 0.036)) { s.took = []; onSlow(); }
+    else if (s.took.length >= 45) s.took = [];
   }, 1);
   return null;
 }
@@ -351,14 +369,14 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
   const mesh = useMemo(() => landGeometry(kit.ground, Math.min(1, wide + 0.12), q.rows), [kit, wide, q.rows]);
   const material = useMemo(() => (grey ? greyLand() : land(kit.pictures, contacts(spots, tables))), [kit, spots, grey, tables]);
   const sky = useMemo(() => dome(kit.pictures.sky), [kit]);
-  useEffect(() => () => mesh.geometry.dispose(), [mesh]);
-  useLayoutEffect(() => { mesh.geometry.setIndex(away ? mesh.sets.all : mesh.sets.home); }, [mesh, away]);
+  useEffect(() => () => { mesh.home.dispose(); mesh.wedges.forEach((g) => g.dispose()); }, [mesh]);
   return (
     <Away.Provider value={away}>
       <Light q={q} town={town} />
       <mesh material={sky} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
-      <mesh geometry={mesh.geometry} material={material} receiveShadow frustumCulled={false} />
-      <Forest kit={kit} wide={wide} grey={grey} /><Shore kit={kit} spots={spots} q={q} grey={grey} town={town} /><Places kit={kit} town={town} travel={travel} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
+      <mesh geometry={mesh.home} material={material} receiveShadow frustumCulled={false} visible={!away} />
+      {mesh.wedges.map((g, i) => <mesh key={i} geometry={g} material={material} receiveShadow visible={away} />)}
+      <Forest kit={kit} grey={grey} share={q.trees} /><Shore kit={kit} spots={spots} q={q} grey={grey} town={town} /><Places kit={kit} town={town} travel={travel} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       <Explore travel={travel} onAway={setAway} /><Film q={q} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );
@@ -375,9 +393,9 @@ export default function Valley({ town, travel, base = "/world/", look = "real", 
   const [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
   useEffect(() => { let on = true; load(base).then((k) => on && setKit(k)); return () => { on = false; }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
-  const q = TIERS[level], slower = useCallback(() => { if (!tier) setLevel((l) => (l === "high" ? "medium" : "low")); }, [tier]);
+  const q = TIERS[level], slower = useCallback(() => { if (!tier) setLevel((l) => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(l) + 1)]); }, [tier]);
   return (
-    <Canvas shadows="percentage" dpr={[1, q.dpr]} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
+    <Canvas shadows="percentage" dpr={q.dpr < 1 ? q.dpr : [1, q.dpr]} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} style={{ touchAction: "none" }} aria-hidden>
       {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );

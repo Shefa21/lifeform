@@ -104,8 +104,9 @@ function Pieces({ shape, parts, geometry, material }: { shape: Shape; parts: { p
     mesh.count = parts.length;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
   }, [parts, room]);
-  return <instancedMesh key={room} ref={ref} args={[geometry, material, room]} castShadow={!GLOWS.includes(shape) && shape !== "cord"} receiveShadow frustumCulled={false} />;
+  return <instancedMesh key={room} ref={ref} args={[geometry, material, room]} castShadow={!GLOWS.includes(shape) && shape !== "cord"} receiveShadow />;
 }
 
 /** The piece being looked at, a little towards you and lit from close by. */

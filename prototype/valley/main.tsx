@@ -7,7 +7,7 @@ import { towns } from "./sample";
 
 // The address after # picks what to show, for example #half,grey,low
 const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
-const tier = has<Tier>("high", "medium", "low"), look = has<Look>("grey", "real") ?? "real";
+const tier = has<Tier>("high", "medium", "lowest", "low"), look = has<Look>("grey", "real") ?? "real";
 type Year = keyof typeof towns;
 const YEARS: [Year, string][] = [["empty", "Empty"], ["half", "Half a year"], ["full", "Full year"]];
 

@@ -1,6 +1,6 @@
 // The valley as a height function, in real metres. The viewer stands at 0,0 and looks toward -Z.
 // Water level is y = 0. Nothing here depends on entries.
-import { BufferAttribute, BufferGeometry } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
 
 
 export function rng(seed: number) {
@@ -168,7 +168,8 @@ export function readGround(h: Pixels, c: Pixels): Ground {
 }
 
 // A round mesh: tight triangles at your feet, wide ones on the peaks. Behind you the carved mountains are repeated in mirror.
-// It has two sets of triangles: `home` holds only what the first view can show, `all` is for travelling.
+// `home` holds only the triangles the first view can show. `wedges` are the whole land in slices, so that while
+// travelling only the slices in view are drawn.
 export function landGeometry(ground: Ground, halfAngle: number, step: number) {
   const radii: number[] = [], rowOf: number[] = [], back = 80, columns = FAN.columns - 1 + back * 2, turn = (Math.PI - FAN.half) / back;
   for (let i = 0; i < 104; i++) radii.push(0.4 * Math.pow(56 / 0.4, i / 104));
@@ -192,20 +193,29 @@ export function landGeometry(ground: Ground, halfAngle: number, step: number) {
       pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1), mirrored ? 1 : 0], p * 3); rise[p] = (y - 1.55) / r;
     }
   });
-  const all: number[] = [], home: number[] = [], top = new Float32Array(w).fill(-9);
+  const slices = 14, wedges: number[][] = Array.from({ length: slices * 2 }, () => []), home: number[] = [], top = new Float32Array(w).fill(-9);
   for (let i = 0; i < radii.length - 1; i++) {
     for (let c = 0; c < columns; c++) {
       const a = i * w + c, b = a + 1, e = a + w, f = e + 1;
-      all.push(a, b, e, b, f, e);
+      wedges[Math.min(slices - 1, Math.floor((c / columns) * slices)) + (radii[i] < FAN.near ? 0 : slices)].push(a, b, e, b, f, e);
       if (Math.abs(angles[c]) > (radii[i] < 14 ? 1.7 : halfAngle) || (radii[i] > 150 && Math.max(rise[a], rise[b], rise[e], rise[f]) < Math.min(top[c], top[c + 1]) - 0.012)) continue;
       home.push(a, b, e, b, f, e);
     }
     for (let c = 0; c < w; c++) top[c] = Math.max(top[c], rise[i * w + c]);
   }
-  const g = new BufferGeometry(), sets = { all: new BufferAttribute(new Uint32Array(all), 1), home: new BufferAttribute(new Uint32Array(home), 1) };
+  const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(pos, 3));
   g.setAttribute("fan", new BufferAttribute(fan, 3));
-  g.setIndex(sets.all);
+  g.setIndex(wedges.flat());
   g.computeVertexNormals();
-  return { geometry: g, sets };
+  g.setIndex(new BufferAttribute(new Uint32Array(home), 1));
+  const pieces = wedges.map((list) => {
+    const s = new BufferGeometry(), box = new Box3(), v = new Vector3();
+    for (const [name, a] of Object.entries(g.attributes)) s.setAttribute(name, a);
+    s.setIndex(new BufferAttribute(new Uint32Array(list), 1));
+    for (let i = 0; i < list.length; i += 3) box.expandByPoint(v.fromArray(pos, list[i] * 3));
+    s.boundingSphere = box.getBoundingSphere(new Sphere());
+    return s;
+  });
+  return { home: g, wedges: pieces };
 }

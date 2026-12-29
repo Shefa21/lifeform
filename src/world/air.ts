@@ -56,8 +56,8 @@ vec3 airAt(vec3 c, vec3 p){
   n1 = texture2D(uNoise, q + vec2(uTime * .0011, 0.)).r * .6 + texture2D(uNoise, m - vec2(uTime * .0017, uTime * .0006)).g * .55;
   n2 = texture2D(uNoise, p.xz * .0016 + vec2(uTime * .0006, .3)).b;
   }
-  float low = min(L, 330.) * .0042 * through(y0 / 6., y1 / 6.) * smoothstep(.25, .95, n1) * 2.2 * smoothstep(20., 130., L);
-  float band = min(L, 1500.) * (.0021 * sheet(y0, y1, 30., 10.) + .0016 * sheet(y0, y1, 128., 24.)) * smoothstep(.34, .78, n2) * 2. * smoothstep(120., 420., L);
+  float low = min(L, 330.) * .0046 * through(y0 / 7., y1 / 7.) * smoothstep(.4, .88, n1) * 2.6 * smoothstep(20., 130., L);
+  float band = min(L, 1500.) * (.0026 * sheet(y0, y1, 26., 8.) + .0019 * sheet(y0, y1, 118., 20.)) * smoothstep(.4, .7, n2) * 2.4 * smoothstep(120., 420., L);
   float thick = uThick * L * (.02 * through(y0 / 40., y1 / 40.) + .004) * (.6 + n1 * .8);
   vec3 hazeCol = mix(uHazeCool, uHazeWarm, glow), mistCol = hazeCol * 1.3 + .012;
   c = mix(hazeCol, c, exp(-haze));
