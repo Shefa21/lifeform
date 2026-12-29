@@ -112,6 +112,9 @@ export const panes = () => {
         vec2 q = vUv; float room = texture2D(uNoise, floor(vW.xz * .16) * .137).r;
         float shelf = smoothstep(.12, .2, fract(q.y / .52)), book = texture2D(uNoise, vec2(floor(q.x / .07) * .031, floor(q.y / .52) * .17)).g;
         float lamp = exp(-pow((q.y - 3.1) * .42, 2.)), up = smoothstep(9.5, 1.5, q.y);
+        if (dot(normalize(vNW), cameraPosition - vW) < 0.) { // from within, the last blue of the evening
+          vec2 lead = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); float line = smoothstep(.02, .06, min(lead.x, lead.y));
+          gl_FragColor = vec4(mix(vec3(.004), vec3(.075, .1, .17) * (.5 + .5 * smoothstep(1., 9., q.y)) * (.75 + .5 * room), line), 1.); return; }
         vec3 c = mix(vec3(1., .38, .09), vec3(1., .6, .24), lamp) * (.38 + 1.15 * lamp + .35 * up);
         c *= mix(1., .55 + .6 * book, shelf * .55 * smoothstep(6.5, 4., q.y)) * (.72 + .5 * room);
         vec2 g = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); c *= mix(.62, 1., smoothstep(.0, .06, min(g.x, g.y)));

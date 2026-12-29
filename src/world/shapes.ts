@@ -98,6 +98,24 @@ export function hall(L: number, W: number, eave: number, ridge: number, bays: nu
   return { stone, roof, lit };
 }
 
+/** The inner faces of the reading hall, with its windows left open: walls, and the underside of the roof. */
+export function hallLining() {
+  const walls = new Kit(), wood = new Kit(), L = 23.2, W = 9.7, eave = 9.6, ridge = 17.4, floor = 0.5;
+  const long: Window[] = Array.from({ length: 6 }, (_, i) => [-12.5 + (25 / 6) * (i + 0.5), 1.9, 1.75, 6.5]);
+  const face: [number, number][] = [[-L / 2, floor], [L / 2, floor], [L / 2, eave], [-L / 2, eave]], end: [number, number][] = [[-W / 2, floor], [W / 2, floor], [W / 2, eave], [0, ridge], [-W / 2, eave]];
+  walls.add(wall(face, long, 0.02), [0, 0, W / 2]).add(wall(face, [], 0.02), [0, 0, -W / 2 - 0.02]);
+  walls.add(wall(end, [[0, 1.9, 5.5, 10.7]], 0.02), [-L / 2 + 0.02, 0, 0], [0, -Math.PI / 2, 0]).add(wall(end, [], 0.02), [L / 2, 0, 0], [0, Math.PI / 2, 0]);
+  const run = Math.hypot(W / 2, ridge - eave), tilt = Math.atan2(ridge - eave, W / 2);
+  for (const s of [1, -1]) wood.box(L, 0.05, run + 0.4, [0, (eave + ridge) / 2, s * (W / 4)], [s * tilt, 0, 0]);
+  for (let i = 0; i <= 6; i++) { // roof timbers rest between the windows
+    const x = -11.4 + i * 3.8;
+    wood.box(0.3, 0.42, W, [x, eave - 0.15, 0]).box(0.24, 4.6, 0.24, [x, eave + 2.2, 0]);
+    for (const s of [1, -1]) wood.box(0.26, 0.34, run, [x, (eave + ridge) / 2 - 0.2, s * (W / 4 - 0.1)], [s * tilt, 0, 0]).box(0.2, 0.22, 2.7, [x, eave - 1.1, s * (W / 2 - 0.95)], [s * -0.85, 0, 0]);
+  }
+  for (const s of [1, -1]) for (const y of [eave + 2.6, eave + 5.2]) wood.box(L, 0.2, 0.2, [0, y, s * (W / 2) * (1 - (y - eave) / (ridge - eave)) - s * 0.2]);
+  return { walls: walls.done(), wood: wood.done() };
+}
+
 // The reading hall. It begins as one hall by the water and gains wings: 1 hall, 2 low range, 3 back wing and tower, 4 dormers and chimneys.
 export function library(stage = 4) {
   const stone = new Kit(), roof = new Kit(), lit = new Kit();

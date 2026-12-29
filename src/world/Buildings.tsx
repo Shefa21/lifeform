@@ -114,8 +114,8 @@ export function Chosen({ travel }: { travel: Travel }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0), shapes = useMemo(() => pieceShapes(), []), mat = useMemo(() => bright(), []);
   useEffect(() => travel.watch(redraw), [travel]);
   const { place, entry } = travel;
-  if (!place || !entry || entry.piece === null || travel.stop !== "piece") return null;
-  const spot = PLAN[place].spot(entry.piece, sizeOf(entry.minutes)), d = [0, 1, 2].map((i) => spot.eye[i] - spot.focus[i]), len = Math.hypot(...d), out = place === "library" || place === "reading" ? 0.075 : 0.012;
+  if (!place || place === "library" || !entry || entry.piece === null || travel.stop !== "piece") return null;
+  const spot = PLAN[place].spot(entry.piece, sizeOf(entry.minutes)), d = [0, 1, 2].map((i) => spot.eye[i] - spot.focus[i]), len = Math.hypot(...d), out = place === "reading" ? 0.075 : 0.012;
   return <group>{spot.parts.filter((p) => !GLOWS.includes(p.shape) && p.shape !== "cord").map((p, i) => <mesh key={i} geometry={shapes[p.shape]} material={mat} position={[p.p[0] + (d[0] / len) * out, p.p[1], p.p[2] + (d[2] / len) * out]} rotation={[p.tilt ?? 0, p.turn ?? 0, p.roll ?? 0, "YXZ"]} scale={p.s.map((v) => v * 1.015 + 0.002) as V3} />)}</group>;
 }
 

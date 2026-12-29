@@ -58,10 +58,11 @@ function scattered(x: number, z: number, gap: number, ok: (x: number, z: number)
 export const LIBRARY = { at: [15, 3.1, -128] as V3, turn: 0.56 };
 export const SHELF = { cases: 10, rows: 7, across: 38, rise: 0.385, gap: 0.066, base: 0.86 };
 /** Book cases stand between the windows, on both sides of the aisle. The ones by the entrance fill first, eye level first. */
-export function bookAt(n: number): { local: V3; side: number; caseX: number } {
-  const per = SHELF.rows * SHELF.across, c = Math.floor(n / per) % SHELF.cases, k = n % per, row = [2, 3, 1, 4, 0, 5, 6][Math.floor(k / SHELF.across)], col = k % SHELF.across, side = c % 2 ? 1 : -1;
-  const caseX = -4.17 + Math.floor(c / 2) * 4.17;
-  return { local: [caseX - 0.2, SHELF.base + row * SHELF.rise, side * (2.02 + col * SHELF.gap)], side, caseX };
+export function bookAt(n: number): { local: V3; side: number; caseX: number; front: number } {
+  const per = SHELF.rows * SHELF.across, c = Math.floor(n / per) % SHELF.cases, front = Math.floor(n / per / SHELF.cases) % 2 ? -1 : 1, k = n % per, row = [2, 3, 1, 4, 0, 5, 6][Math.floor(k / SHELF.across)], col = k % SHELF.across, side = c % 2 ? 1 : -1;
+  // The last pair of cases stands beside the entrance. When every front is full, the backs of the cases begin
+  const caseX = c > 7 ? -8.34 : -4.17 + Math.floor(c / 2) * 4.17;
+  return { local: [caseX - 0.2 * front, SHELF.base + row * SHELF.rise, side * (2.02 + col * SHELF.gap)], side, caseX, front };
 }
 
 // ---- Bridge: courses of stone from the piers up ----
@@ -112,7 +113,7 @@ export const PLAN: Record<PlaceId, Place> = {
     walls: [[-12, 0, -4.2, 0.6, 14, 1.5], [-12, 0, 4.2, 0.6, 14, 1.5], [-12, -1.6, 0, 0.6, 3.4, 5.7], [-12, 15.2, 0, 0.6, 2.7, 5.7], [0, 3, -5.4, 12.5, 7, 0.5], [0, 3, 5.4, 12.5, 7, 0.5], [0, -1.8, 0, 12.5, 2.2, 5.7], [-1, -1.9, 10.4, 16.6, 1.6, 2.7]],
     spot: (n, size) => {
       const b = bookAt(n), tall = lerp(0.2, 0.31, size), thick = lerp(0.026, 0.058, size), y = b.local[1];
-      return { focus: lib([b.local[0], y + tall / 2, b.local[2]]), eye: lib([b.local[0] - 1.05, y + 0.25, b.local[2] * 0.82]), parts: [{ shape: "book", p: lib([b.local[0], y + tall / 2, b.local[2]]), s: [lerp(0.15, 0.21, size), tall, thick], turn: LIBRARY.turn }] };
+      return { focus: lib([b.local[0], y + tall / 2, b.local[2]]), eye: lib([b.local[0] - 1.05 * b.front, y + 0.25, b.local[2] * 0.82]), parts: [{ shape: "book", p: lib([b.local[0], y + tall / 2, b.local[2]]), s: [lerp(0.15, 0.21, size), tall, thick], turn: LIBRARY.turn + (b.front < 0 ? Math.PI : 0) }] };
     },
   }),
   reading: place(reading.at, reading.turn, {

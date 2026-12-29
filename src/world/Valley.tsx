@@ -9,7 +9,7 @@ import {
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import { air, foliage, key } from "./air";
 import Explore from "./Explore";
-import { isClear, LIBRARY, PLAN, SHADE, TABLE, TALL } from "./plan";
+import { isClear, LIBRARY, PLAN, SHADE, TABLE, TALL, toLocal } from "./plan";
 import { daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
 import { bark, boulder, clay, CONTACT, dome, greyLand, greyWater, lake, land, masonry, panes, paper, slate, type Pictures } from "./surfaces";
 import { height, landGeometry, noise2, readGround, rng, shoreDistance, smooth, type Ground, type Pixels } from "./terrain";
@@ -277,7 +277,7 @@ function Shore({ kit, spots, q, grey, town }: { kit: Kit; spots: ReturnType<type
 
 // ---- What entries have built ----
 const Inside = lazy(() => import("./Inside"));
-function Places({ kit, town, travel, grey }: { kit: Kit; town: Built; travel: Travel; grey: boolean }) {
+function Places({ kit, town, travel, grey, indoors }: { kit: Kit; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
   const stage = town.places.library ? stageOf("library", town.places.library.reach) : 0, table = !!town.places.table, hall = useRef<Group>(null), [near, setNear] = useState(false);
   useFrame(() => { const now = travel.place === "library" && travel.s > 0.5; if (now !== near) setNear(now); });
   const paint = useMemo<Paint>(() => { const body = clay(grey ? 0.42 : 0.3), piece = clay(grey ? 0.55 : 0.38), glow = paper(); return { body: () => body, piece: () => piece, glow }; }, [grey]);
@@ -292,20 +292,27 @@ function Places({ kit, town, travel, grey }: { kit: Kit; town: Built; travel: Tr
   }, [stage, table, grey]);
   return (
     <group>
-      <Town town={town} paint={paint} skip={SKIP} hide={near ? NONE : SKIP} />
+      <group visible={!indoors}><Town town={town} paint={paint} skip={SKIP} hide={SKIP} /></group>
       <Chosen travel={travel} />
       {made && (
         <group ref={hall} position={LIBRARY.at} rotation={[0, LIBRARY.turn, 0]}>
-          <mesh geometry={made.stone} material={grey ? paint.body("library") : mats.stone} castShadow receiveShadow />
-          <mesh geometry={made.roof} material={grey ? paint.body("library") : mats.roof} castShadow receiveShadow />
+          <mesh visible={!indoors} geometry={made.stone} material={grey ? paint.body("library") : mats.stone} castShadow receiveShadow />
+          <mesh visible={!indoors} geometry={made.roof} material={grey ? paint.body("library") : mats.roof} castShadow receiveShadow />
           {!grey && <mesh geometry={made.lit} material={mats.glass} />}
-          {near && <Suspense fallback={null}><Inside /></Suspense>}
+          {near && <Suspense fallback={null}><Inside travel={travel} books={town.places.library!.pieces} wall={kit.pictures.wall} /></Suspense>}
         </group>
       )}
     </group>
   );
 }
-const SKIP: PlaceId[] = ["library"], NONE: PlaceId[] = [];
+const SKIP: PlaceId[] = ["library"];
+
+/** Within the library the valley outside is not drawn at all: the old glass only lets the evening through. */
+function useIndoors() {
+  const [indoors, set] = useState(false), camera = useThree((s) => s.camera);
+  useFrame(() => { const [x, y, z] = toLocal(LIBRARY.at, LIBRARY.turn, camera.position.toArray()), now = Math.abs(x) < 11.4 && Math.abs(z) < 4.8 && y > 0.5 && y < 15; if (now !== indoors) set(now); });
+  return indoors;
+}
 
 function Lake({ kit, q, grey }: { kit: Kit; q: Quality; grey: boolean }) {
   const plain = useMemo(() => greyWater(), []);
@@ -369,14 +376,18 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
   const mesh = useMemo(() => landGeometry(kit.ground, Math.min(1, wide + 0.12), q.rows), [kit, wide, q.rows]);
   const material = useMemo(() => (grey ? greyLand() : land(kit.pictures, contacts(spots, tables))), [kit, spots, grey, tables]);
   const sky = useMemo(() => dome(kit.pictures.sky), [kit]);
+  const indoors = useIndoors();
   useEffect(() => () => { mesh.home.dispose(); mesh.wedges.forEach((g) => g.dispose()); }, [mesh]);
   return (
     <Away.Provider value={away}>
       <Light q={q} town={town} />
+      <group visible={!indoors}>
       <mesh material={sky} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
       <mesh geometry={mesh.home} material={material} receiveShadow frustumCulled={false} visible={!away} />
       {mesh.wedges.map((g, i) => <mesh key={i} geometry={g} material={material} receiveShadow visible={away} />)}
-      <Forest kit={kit} grey={grey} share={q.trees} /><Shore kit={kit} spots={spots} q={q} grey={grey} town={town} /><Places kit={kit} town={town} travel={travel} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
+      <Forest kit={kit} grey={grey} share={q.trees} /><Shore kit={kit} spots={spots} q={q} grey={grey} town={town} /><Lake kit={kit} q={q} grey={grey} />
+      </group>
+      <Places kit={kit} town={town} travel={travel} grey={grey} indoors={indoors} />
       <Explore travel={travel} onAway={setAway} /><Film q={q} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );
