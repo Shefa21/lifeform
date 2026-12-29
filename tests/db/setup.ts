@@ -48,3 +48,15 @@ export async function deleteUsers() {
     if (error) throw error;
   }
 }
+
+/** Moves a goal's history to given dates: first its creation, then each later status change. */
+export async function backdateGoal(goalId: string, dates: string[]) {
+  const { data, error } = await admin.from("goal_changes").select("id, field, old_value").eq("goal_id", goalId).order("id");
+  if (error) throw error;
+  let step = 0;
+  for (const row of data) {
+    if (row.field === "status" && row.old_value !== null) step++;
+    const moved = await admin.from("goal_changes").update({ changed_on: dates[step] }).eq("id", row.id);
+    if (moved.error) throw moved.error;
+  }
+}
