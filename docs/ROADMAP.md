@@ -30,12 +30,17 @@ One step at a time. After each: run the tests, deploy, list what is unfinished, 
 
 **Finished when:** all three open in the test account with a year of sample data, and the numbers match the tests.
 
-### Step 3: World (Thursday 31, afternoon, only if steps 1 and 2 work)
-- Flat illustrated landscape with four areas and about four growth stages each
-- On/off setting, tap an area to see its activities, list view
-- Calculated from the log
+### Step 3: World (moved to January, built on a separate branch)
+The flat landscape and the 2.5D town prototype were both dropped on December 30, 2026. The world is now a realistic 3D valley. It stays hidden until it is ready, and will include everything logged from January 1. Each stage stops for the user's OK.
 
-**Finished when:** logging an activity changes the right area.
+1. One view, the library across the lake at dusk, in grey shapes (CURRENT for the world)
+2. Materials, light, water and mist on that one view. Compare with the reference photos, list the five least realistic things and fix them, three times
+3. January 1 (one small lit room, one book), the library interior, and the fog
+4. The other places, then the settings, goals and Wrapped links. Show any database change before making it
+
+Rules: separate branch, test database only, and no changes to the live log or its data.
+
+**Finished when:** logging an activity adds the right piece, and it runs at 30 frames a second on a mid-range phone.
 
 ### Step 4: Final check (Thursday 31, evening)
 - No new features
@@ -55,7 +60,7 @@ Lives only in a separate test account, clearly named. It must never be added to 
 
 ### Data model
 - `profiles`: time zone, world on or off
-- `categories`: name, colour, world area, hidden
+- `categories`: name, colour, world area, hidden (the world will need more here: place, direction, weekly target)
 - `goals`: name, starting point, target, target date, status
 - `goal_changes`: goal, date, what changed
 - `activities`: local date, text, category, minutes, goal, note, created and updated times
@@ -72,7 +77,7 @@ Wrapped and the world are both calculated from these tables.
 - **January 31:** first real Wrapped
 
 ## Phase 3: polish (February to May)
-Better Wrapped design and wording, better world art.
+Better Wrapped design and wording.
 
 ## Fixed dates
 - **Mid-June:** test half-year Wrapped with real data. It opens June 30.

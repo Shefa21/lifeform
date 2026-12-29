@@ -68,15 +68,38 @@ Rules:
 - Editing an old activity updates that Wrapped.
 
 ### 4. The world (optional)
-A small landscape that shows what is growing. It can be turned off, and nothing else depends on it.
+My year as one real place: a deep mountain valley with a lake, seen from low on the shore. Activities build it. It can be turned off, and nothing else depends on it.
 
-- Each category can belong to one area: Garden, Library, Workshop, Village, or none. Social media and Chores start as none.
-- More logged time means more growth. Tapping an area shows the activities behind it.
-- It is calculated directly from the log. There is no separate score.
+| Activity | What it builds |
+|---|---|
+| Studying | The library, an old stone reading hall on the shore. Each session is a book, thicker for longer ones. It gains wings over the year |
+| Reading | A reading room in the library |
+| Work | A stone bridge across the narrow part of the lake, one stone per session |
+| Projects | A workshop where each project takes shape |
+| Friends | A long table under the trees. Each meetup adds a chair and a hanging lamp |
+| Family | A house with more lit windows |
+| Walking | A path that gets longer |
+| Exercise | Steps climbing the mountain |
+| Chores | The streets, kept tidy |
+| Entertainment | An open-air cinema |
+| Rest | A still lake |
+| Social media | Fog |
+
+For a new category, the user chooses a place or shares an existing one.
+
+- Every object is one real entry. Its size comes from minutes. Tapping it shows the sentence and the date. An entry without minutes gets the smallest size, never a guess.
+- Zooming goes from the valley, through a window, into a warm room of shelves, to one book with the sentence on it.
+- The same data always builds the same place. It is calculated from the log. There is no separate score.
+- Each category is set to "More", "Less" or "Just notice", with an optional weekly target. Social media starts as "Less", the rest as "Just notice".
+- Every "Less" category makes fog from this month's minutes. Fog hides places but never destroys them. Days with no entries never add fog.
 - Missed days change nothing. It never decays. It changes backwards only if the user deletes or edits activities.
+- Saving shows the new piece being placed, without slowing the user down. Goals light up every piece that belongs to them.
+- Light follows the user's local time.
+- A list version holds the same information.
+- Wrapped can travel through the valley, and ends with one change chosen for next month. The next one opens with what really happened.
 
 ## Not in this product
-XP, points, levels, streaks, badges, quests, collectibles, rankings, AI features, 3D, photos, or reminders that guilt the user.
+XP, points, levels, streaks, badges, quests, collectibles, rankings, coins, locked items, AI features, photos, or reminders that guilt the user.
 
 ## Data and privacy
 Multi-user from the start, and every user sees only their own data. Users can export everything and delete their account.

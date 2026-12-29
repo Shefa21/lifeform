@@ -46,7 +46,14 @@ Quiet every day, expressive at Wrapped. The log is a plain notebook. Wrapped is 
 - The chart is a plain bar list with labels and times
 
 **World**
-- One small landscape filling the screen, with little text
+- A realistic 3D valley filling the screen, with little text. Not a map, a dollhouse or a city-building game
+- Seen from low on the shore: reeds and wet stones in front, the library in the middle, hazy peaks behind. Nothing centred
+- Real-world scale, in metres. No rows of identical trees, rooms or windows
+- Realistic sky light, soft shadows, lake reflections broken by ripples, layered mist, and restrained glow from windows and lamps
+- The valley loads only when World opens. Rooms load separately
+- High, medium and low quality, chosen automatically. Aim for 30 frames a second on a mid-range phone. Reduce reflections, grass and fog first
+- Drawn or scanned assets must be CC0. Each source and licence is listed in `docs/ASSETS.md`
+- Reduced motion is respected
 - A list view with the same information, for weak phones and screen readers
 
 ## Colour

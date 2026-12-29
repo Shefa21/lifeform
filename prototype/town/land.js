@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-expressions */
 // The land the town stands on. It holds no entries and never changes.
 import { rng } from "./data.js";
 import { mix, dark, pale, blob } from "./ink.js";

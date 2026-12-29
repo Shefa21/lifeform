@@ -13,7 +13,8 @@ Work only on the phase marked CURRENT. Do not add features that are not in these
 
 ## Stack
 Next.js (App Router), TypeScript strict, Tailwind, Supabase (Postgres, Auth), Zod, Vercel.
-Development only: Vitest, Supabase CLI. No AI services, no 3D.
+World only: three.js, React Three Fiber, drei and a post-processing library. Load them only when the World opens, never on Today.
+Development only: Vitest, Supabase CLI. No AI services.
 Use current stable versions and check official docs. Ask before adding another dependency.
 
 ## How to work
@@ -42,4 +43,5 @@ Use current stable versions and check official docs. Ask before adding another d
 - Live: https://lifeform-kappa.vercel.app. Every push to `main` deploys. Vercel needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, never the secret key
 - Sign-in settings: `supabase/config.jsonc`. Preview with `npx supabase config diff --remote`, apply with `npx supabase config push`
 - `node scripts/sample-data.mjs`: refills the sample account (`sample@example.com`, password in `.env.local`). It can open every Wrapped early. Refuses to run from January 1, 2027
+- `npx vite prototype/valley --port 5179`: preview the 3D valley. It uses no database. `three` stays at 0.187 until `postprocessing` supports newer versions
 - Export: Settings, "Export everything" (`/api/export`)
