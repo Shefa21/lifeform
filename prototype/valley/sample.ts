@@ -1,0 +1,41 @@
+// Made-up entries, for judging the valley empty, half-built and full. None of it is real.
+import { rng } from "../../src/world/terrain";
+import { build, STARTING, type Category, type Entry, type PlaceId } from "../../src/world/town";
+
+export const categories: Category[] = Object.entries(STARTING).map(([name, s], i) => ({ id: `c${i}`, name, ...s, weeklyTarget: name === "Social media" ? 210 : null }));
+// name, times a week, usual minutes, sentences
+const HABITS: [string, number, number, string[]][] = [
+  ["Studying", 5, 80, ["Finished the chapter on cell division", "Past papers, two of them", "পদার্থবিজ্ঞানের তৃতীয় অধ্যায় শেষ করলাম", "Rewrote my notes on supply and demand", "Lecture recording, taking notes by hand"]],
+  ["Reading", 4, 35, ["Two chapters before bed", "Read on the bus", "রবীন্দ্রনাথের ছোটগল্প পড়লাম"]],
+  ["Work", 4, 240, ["Morning shift", "Answered the backlog", "Meeting about next month"]],
+  ["Projects", 2, 90, ["Fixed the login page", "Sanded the shelf and gave it a first coat", "Sketched the second version"]],
+  ["Friends", 1.6, 150, ["Dinner with Nadia and Rafi", "Long call with Tania", "বন্ধুদের সাথে চা"]],
+  ["Family", 2, 60, ["Cooked with Mum", "Called Grandma", "Helped my brother with maths"]],
+  ["Walking", 4, 30, ["Walked home the long way", "Evening walk by the lake", "বিকেলে হাঁটতে বের হলাম"]],
+  ["Exercise", 3, 40, ["Leg day", "Ran five kilometres", "Stretching and push-ups"]],
+  ["Entertainment", 1.4, 115, ["Watched Pather Panchali", "Two episodes", "Cinema with my cousin"]],
+  ["Chores", 2.4, 30, ["Laundry", "Cleaned the kitchen", "Groceries for the week"]],
+  ["Rest", 1.6, 45, ["Nap after lunch", "Sat by the window doing nothing"]],
+  ["Social media", 4, 45, ["Scrolled for too long", "Instagram before bed"]],
+];
+const GOALS: Record<string, string> = { Studying: "Pass the biology exam", Exercise: "Run ten kilometres", Projects: "Finish the website" };
+
+export function sample(from: string, to: string, times = 1) {
+  const r = rng(5), entries: Entry[] = [], reach: Partial<Record<PlaceId, number>> = {}, end = Date.parse(to);
+  for (let day = Date.parse(from); day <= end; day += 86400000) for (const [name, week, usual, words] of HABITS) {
+    for (let k = 0; k < Math.ceil(times); k++) {
+      if (r() > (week / 7) * Math.min(1, times)) continue;
+      const c = categories.find((x) => x.name === name)!, piece = c.place ? (reach[c.place] ?? 0) : null;
+      if (c.place) reach[c.place] = piece! + 1;
+      entries.push({ id: `e${entries.length}`, date: new Date(day).toISOString().slice(0, 10), text: words[Math.floor(r() * words.length)], minutes: r() < 0.14 ? null : Math.max(5, Math.round((usual * (0.4 + r() * 1.3)) / 5) * 5), categoryId: c.id, goal: r() < 0.5 ? (GOALS[name] ?? null) : null, piece });
+    }
+  }
+  return build(entries, categories, reach, to);
+}
+export const towns = {
+  empty: () => build([], categories, {}, "2027-01-01"),
+  one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, "2027-01-01"); },
+  half: () => sample("2027-01-01", "2027-06-30"),
+  full: () => sample("2027-01-01", "2027-12-31"),
+  heavy: () => sample("2027-01-01", "2027-12-31", 2.6),
+};

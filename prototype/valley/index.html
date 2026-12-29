@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LIFEFORM valley at dusk</title>
-<meta name="claude:search" content="A realistic 3D view of a mountain lake at dusk: an old stone library with lit windows reflected in the water, a stone bridge, a long table under trees with hanging lamps, reeds, lupins and wet stones in front, and snowy peaks behind. Drag to look around.">
+<meta name="claude:search" content="A realistic 3D mountain valley at dusk that fills with made-up diary entries over a year: a stone library with one book for each study entry, and grey shapes for the other planned places. Drag, zoom and tap to explore.">
 <style>
-html, body, #root { height: 100%; margin: 0; background: #23283a; overflow: hidden; }
-canvas { display: block; cursor: grab; }
-p { position: fixed; margin: 0; left: max(18px, env(safe-area-inset-left)); right: 18px; font: 500 16px/1.4 "Anek Latin", system-ui, sans-serif; color: #fff; pointer-events: none; }
-#note { bottom: max(16px, env(safe-area-inset-bottom)); text-shadow: 0 1px 5px #000; }
-#wait { top: 46%; text-align: center; font-size: 19px; color: #e8e2ea; }
+html, body, #root { height: 100%; margin: 0; background: #23283a; overflow: hidden; font-family: "Anek Latin", "Anek Bangla", system-ui, sans-serif; overscroll-behavior: none; }
+.years { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 2px; }
+.years button { min-height: 44px; padding: 0 12px; border: 0; background: rgb(22 25 38 / 0.72); color: #cfceda; font: 600 14px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.years button:first-child { border-radius: 6px 0 0 6px; } .years button:last-child { border-radius: 0 6px 6px 0; }
+.years button[aria-pressed="true"] { background: #ffd9a0; color: #221c14; }
+div:has([data-stop]:not([data-stop="valley"])) ~ .years, [data-stop]:not([data-stop="valley"]) ~ .years { display: none; }
+.note { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); width: min(320px, 80vw); margin: 0; padding: 14px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.92); color: #fff; font-size: 16px; line-height: 1.45; }
 </style>
 </head>
 <body>
-<div id="root" role="img" aria-label="A stone library with lit windows across a mountain lake at dusk"></div>
-<p id="wait">Opening the valley…</p>
-<p id="note">Drag gently to look around.</p>
+<div id="root"></div>
 <script type="module" src="./main.tsx"></script>
 </body>
 </html>

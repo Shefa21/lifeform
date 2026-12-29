@@ -108,6 +108,12 @@ export function height(x: number, z: number) {
   bank += (0.62 + 0.1 * noise2(x * 0.6, z * 0.6) - bank) * smooth(8.5, 4.8, Math.hypot(x + 6, z + 44.4)) * smooth(0, 3, d);
   // The spit under the library is built up and level
   bank += (3.1 - bank) * smooth(31, 19, Math.hypot((x - 15) * 0.82, z + 128)) * smooth(1.5, 6, d);
+  // A wooded bluff on the right shore: the steps climb it, and the house has a shelf cut into its foot
+  const hill = Math.hypot(x - 72, z + 138);
+  if (hill < 44) {
+    bank += Math.pow(smooth(44, 4, hill), 1.15) * 21 * (0.86 + 0.28 * noise2(x * 0.07 + 3, z * 0.07)) + (noise2(x * 0.24, z * 0.24 + 7) - 0.5) * 2.2 * smooth(42, 24, hill) * smooth(3, 10, hill);
+    bank += (6.6 - bank) * smooth(12.5, 8, Math.hypot(x - 57.5, z + 123.5));
+  }
 
   // Warp first, so ridges wander
   const wx = x + (noise2(x * 0.0021, z * 0.0021) - 0.5) * 340, wz = z + (noise2(x * 0.0021 + 50, z * 0.0021 + 70) - 0.5) * 340;
@@ -147,34 +153,42 @@ export function readGround(h: Pixels, c: Pixels): Ground {
   return { at, slope, cover, heights };
 }
 
-// A fan-shaped mesh: tight triangles at your feet, wide ones on the peaks, none behind you or hidden behind a ridge.
-export function landGeometry(ground: Ground, halfAngle: number, nearRows: number, step: number) {
-  const first = Math.max(0, Math.floor(((1 - halfAngle / FAN.half) / 2) * (FAN.columns - 1))), columns = FAN.columns - 1 - 2 * first, radii: number[] = [], rowOf: number[] = [];
-  for (let i = 0; i < nearRows; i++) { radii.push(0.4 * Math.pow(FAN.near / 0.4, i / nearRows)); rowOf.push(-1); }
+// A round mesh: tight triangles at your feet, wide ones on the peaks. Behind you the carved mountains are repeated in mirror.
+// It has two sets of triangles: `home` holds only what the first view can show, `all` is for travelling.
+export function landGeometry(ground: Ground, halfAngle: number, step: number) {
+  const radii: number[] = [], rowOf: number[] = [], back = 80, columns = FAN.columns - 1 + back * 2, turn = (Math.PI - FAN.half) / back;
+  for (let i = 0; i < 104; i++) radii.push(0.4 * Math.pow(56 / 0.4, i / 104));
+  for (let r = 56; r < FAN.near; r += 1.5 + r * 0.004) radii.push(r);
+  rowOf.push(...radii.map(() => -1));
   for (let j = 0; j < FAN.rows; j += step) { radii.push(FAN.near + (FAN.far - FAN.near) * Math.pow(j / (FAN.rows - 1), FAN.bend)); rowOf.push(j); }
-  const w = columns + 1, n = w * radii.length, pos = new Float32Array(n * 3), fan = new Float32Array(n * 2), rise = new Float32Array(n);
+  const w = columns + 1, n = w * radii.length, pos = new Float32Array(n * 3), fan = new Float32Array(n * 3), rise = new Float32Array(n), angles: number[] = [], us: number[] = [];
+  for (let c = 0; c < w; c++) {
+    const k = c - back, out = k < 0 ? -k : Math.max(0, k - FAN.columns + 1), side = k < 0 ? -1 : 1;
+    angles.push(out ? side * (FAN.half + out * turn) : (k / (FAN.columns - 1)) * 2 * FAN.half - FAN.half);
+    us.push(out ? 0.5 + side * (0.5 - (out / back) * 0.5) : k / (FAN.columns - 1));
+  }
   let p = 0;
   radii.forEach((r, i) => {
-    const wider = smooth(60, 4, r); // up close the fan opens, so its edge is never in view
     for (let c = 0; c < w; c++, p++) {
-      const u = (c + first) / (FAN.columns - 1), t = (u * 2 - 1) * (FAN.half + (Math.PI * 0.62 / (columns / (FAN.columns - 1)) - FAN.half) * wider), x = Math.sin(t) * r, z = -Math.cos(t) * r;
-      const y = rowOf[i] < 0 ? height(x, z) : ground.heights[rowOf[i] * FAN.columns + c + first];
-      pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1)], p * 2); rise[p] = (y - 1.55) / r;
+      const t = angles[c], u = us[c], x = Math.sin(t) * r, z = -Math.cos(t) * r, mirrored = Math.abs(t) > FAN.half + 1e-6;
+      const y = rowOf[i] < 0 ? height(x, z) : mirrored ? Math.max(2, ground.heights[rowOf[i] * FAN.columns + Math.round(u * (FAN.columns - 1))]) : ground.heights[rowOf[i] * FAN.columns + c - back];
+      pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1), mirrored ? 1 : 0], p * 3); rise[p] = (y - 1.55) / r;
     }
   });
-  const index: number[] = [], top = new Float32Array(w).fill(-9);
+  const all: number[] = [], home: number[] = [], top = new Float32Array(w).fill(-9);
   for (let i = 0; i < radii.length - 1; i++) {
     for (let c = 0; c < columns; c++) {
       const a = i * w + c, b = a + 1, e = a + w, f = e + 1;
-      if (radii[i] > 150 && Math.max(rise[a], rise[b], rise[e], rise[f]) < Math.min(top[c], top[c + 1]) - 0.012) continue;
-      index.push(a, b, e, b, f, e);
+      all.push(a, b, e, b, f, e);
+      if (Math.abs(angles[c]) > (radii[i] < 14 ? 1.7 : halfAngle) || (radii[i] > 150 && Math.max(rise[a], rise[b], rise[e], rise[f]) < Math.min(top[c], top[c + 1]) - 0.012)) continue;
+      home.push(a, b, e, b, f, e);
     }
     for (let c = 0; c < w; c++) top[c] = Math.max(top[c], rise[i * w + c]);
   }
-  const g = new BufferGeometry();
+  const g = new BufferGeometry(), sets = { all: new BufferAttribute(new Uint32Array(all), 1), home: new BufferAttribute(new Uint32Array(home), 1) };
   g.setAttribute("position", new BufferAttribute(pos, 3));
-  g.setAttribute("fan", new BufferAttribute(fan, 2));
-  g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
+  g.setAttribute("fan", new BufferAttribute(fan, 3));
+  g.setIndex(sets.all);
   g.computeVertexNormals();
-  return g;
+  return { geometry: g, sets };
 }

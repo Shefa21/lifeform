@@ -3,7 +3,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeo
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp, noise2, rng } from "./terrain";
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 export class Kit {
   private parts: BufferGeometry[] = [];
@@ -98,8 +98,8 @@ export function hall(L: number, W: number, eave: number, ridge: number, bays: nu
   return { stone, roof, lit };
 }
 
-// The reading hall with the wings a full year has given it.
-export function library() {
+// The reading hall. It begins as one hall by the water and gains wings: 1 hall, 2 low range, 3 back wing and tower, 4 dormers and chimneys.
+export function library(stage = 4) {
   const stone = new Kit(), roof = new Kit(), lit = new Kit();
   const put = (b: ReturnType<typeof hall>, at: V3, turn: V3 = [0, 0, 0]) => {
     stone.take(b.stone, at, turn); roof.take(b.roof, at, turn); lit.take(b.lit, at, turn);
@@ -107,9 +107,10 @@ export function library() {
   const main = hall(25, 11.5, 9.6, 18.2, 6, { w: 1.65, h: 6.4, y: 1.9 }, [[0, 1.9, 5.4, 10.6]]);
   put(main, [0, 0, 0]);
   // A lower wing runs on behind, and an older low range steps toward the water
-  put(hall(15, 8, 5.4, 11, 4, { w: 1.15, h: 3.3, y: 1.3 }, [[0, 1.4, 1.5, 5.6]]), [18.5, -0.3, -3.6]);
-  put(hall(9.5, 6.4, 3.7, 8.2, 3, { w: 0.95, h: 2.1, y: 1 }, [[-1.1, 1, 0.85, 2.6], [1.1, 1, 0.85, 2.6]]), [7.2, -0.6, 8.6], [0, Math.PI / 2, 0]);
+  if (stage > 2) put(hall(15, 8, 5.4, 11, 4, { w: 1.15, h: 3.3, y: 1.3 }, [[0, 1.4, 1.5, 5.6]]), [18.5, -0.3, -3.6]);
+  if (stage > 1) put(hall(9.5, 6.4, 3.7, 8.2, 3, { w: 0.95, h: 2.1, y: 1 }, [[-1.1, 1, 0.85, 2.6], [1.1, 1, 0.85, 2.6]]), [7.2, -0.6, 8.6], [0, Math.PI / 2, 0]);
   // Stair tower at the join
+  if (stage > 2) {
   const tx = 13.4, tz = -6.2;
   stone.box(5.6, 21, 5.6, [tx, 6.6, tz]).dressed();
   stone.box(6.1, 0.4, 6.1, [tx, 12.4, tz]);
@@ -119,14 +120,15 @@ export function library() {
     lit.add(glass([0, 0, y > 12 ? 1.7 : 0.8, y > 12 ? 2.9 : 2]), [tx, y, tz + 2.83]);
     lit.add(glass([0, 0, y > 12 ? 1.7 : 0.8, y > 12 ? 2.9 : 2]), [tx - 2.83, y, tz], [0, -Math.PI / 2, 0]);
   }
+  }
   // Chimneys, a small ridge lantern
-  for (const [cx, cy, cz, h] of [[-3.1, 17.6, -2.6, 7.4], [6.2, 17.6, -2.6, 7.4], [22.5, 10.4, -4.8, 5]]) {
+  if (stage > 1) for (const [cx, cy, cz, h] of [[-3.1, 17.6, -2.6, 7.4], [6.2, 17.6, -2.6, 7.4], [22.5, 10.4, -4.8, 5]].slice(0, stage > 2 ? 3 : 1)) {
     stone.mark = 0;
     stone.box(1.25, h, 2.1, [cx, cy, cz]).dressed().box(1.6, 0.35, 2.45, [cx, cy + h / 2, cz]);
     for (const z of [-0.6, 0, 0.6]) stone.add(new CylinderGeometry(0.2, 0.25, 0.8, 7), [cx, cy + h / 2 + 0.5, cz + z]);
   }
   // Dormers light the upper shelves
-  for (const x of [-6.25, 2.08, 8.3]) {
+  if (stage > 3) for (const x of [-6.25, 2.08, 8.3]) {
     stone.box(1.9, 2.3, 2.6, [x, 12, 3.3]);
     lit.add(glass([0, 0, 1.15, 1.7]), [x, 11.2, 4.62]);
     for (const k of [1, -1]) roof.box(1.55, 0.16, 3.2, [x + k * 0.58, 13.55, 3.2], [0, 0, -k * 0.75]);

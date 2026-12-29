@@ -14,9 +14,9 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
   vec3 macro = texture2D(uNoise, vW.xz * .011).rgb, patchy = texture2D(uNoise, vW.xz * .12).rgb;
   vec3 cover = vec3(0.);
   if (far > 0.) {
-    vec3 k = texture2D(uFanNormal, v_fan).xyz; vec2 s = (k.xy - .5) * 2.;
-    nW = normalize(mix(nW, vec3(s.x, sqrt(max(.02, 1. - dot(s, s))), s.y), far));
-    shade = mix(1., smoothstep(.1, .95, k.z), far); cover = texture2D(uFanCover, v_fan).rgb * far;
+    vec3 k = texture2D(uFanNormal, v_fan.xy).xyz; vec2 s = (k.xy - .5) * 2.;
+    nW = normalize(mix(nW, vec3(s.x, sqrt(max(.02, 1. - dot(s, s))), s.y), far * (1. - step(.001, v_fan.z))));
+    shade = mix(1., smoothstep(.1, .95, k.z), far); cover = texture2D(uFanCover, v_fan.xy).rgb * far;
   }
   float steep = sqrt(max(0., 1. - nW.y * nW.y)) / max(nW.y, .05), size = mix(6., 62., far);
   vec3 b = pow(abs(nW), vec3(3.)); b /= b.x + b.y + b.z;
@@ -54,7 +54,15 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
     col = mix(col, vec3(.74, .78, .86), sn); sunny = cover.b;
   }
   diffuseColor.rgb = col;`,
-  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: { value: contact }, uNear: { value: CONTACT.near }, uTable: { value: CONTACT.table } }, {}, "attribute vec2 fan;");
+  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: { value: contact }, uNear: { value: CONTACT.near }, uTable: { value: CONTACT.table } }, {}, "attribute vec3 fan;");
+
+/** Plain grey, for everything whose look is not approved yet. It still sits in the same light and mist. */
+export const clay = (tone: number) => solid("diffuseColor.rgb *= uClay * vec3(1., .985, .96);", { uClay: { value: tone } });
+/** The piece you are looking at: paler, with a little warm light of its own. */
+export const bright = () => solid("diffuseColor.rgb = vec3(.95, .74, .48); shade = 2.6; diffuseColor.rgb += max(0., .5 - nW.y) * .5;");
+/** The whole ground in grey, darker under water. */
+export const greyLand = () => solid("diffuseColor.rgb = mix(vec3(.2), vec3(.36), smoothstep(-.4, .3, vW.y)) * mix(1., 1.7, smoothstep(300., 700., vW.y)); if (v_fan.x < -1.) discard;", {}, {}, "attribute vec3 fan;");
+export const greyWater = () => solid("diffuseColor.rgb = vec3(.13, .145, .165); nW = vec3(0., 1., 0.);");
 
 const FRAME = "vec3 T = abs(nW.y) > .97 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), nW)), B = cross(nW, T); vec2 q = vec2(dot(vW, T), dot(vW, B));";
 export const masonry = (p: Pictures, tile: number) => solid(/* glsl */ `
@@ -92,7 +100,7 @@ export const boulder = (p: Pictures) => solid(/* glsl */ `
 // Lit windows: a warm room seen through old glass. uv is in metres on the wall
 export const panes = () => {
   const m = new ShaderMaterial({
-    side: 2, uniforms: air,
+    side: 2, transparent: true, uniforms: air,
     vertexShader: "varying vec3 vW, vNW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vNW = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: `varying vec3 vW, vNW; varying vec2 vUv; ${AIR}
       void main(){
@@ -102,7 +110,7 @@ export const panes = () => {
         vec3 c = mix(vec3(1., .38, .09), vec3(1., .6, .24), lamp) * (.38 + 1.15 * lamp + .35 * up);
         c *= mix(1., .55 + .6 * book, shelf * .55 * smoothstep(6.5, 4., q.y)) * (.72 + .5 * room);
         vec2 g = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); c *= mix(.62, 1., smoothstep(.0, .06, min(g.x, g.y)));
-        gl_FragColor = vec4(airAt(c * 3.1, vW), 1.);
+        gl_FragColor = vec4(airAt(c * 3.1, vW), smoothstep(5., 17., distance(cameraPosition, vW)));
       }`,
   });
   return m;
@@ -110,7 +118,11 @@ export const panes = () => {
 // Paper lamps: brightest in the middle, deeper colour where the paper turns away
 export const paper = () => new ShaderMaterial({
   uniforms: air,
-  vertexShader: "varying vec3 vW, vNW, vP; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vNW = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }",
+  vertexShader: `varying vec3 vW, vNW, vP; void main(){ vP = position; vec4 w = vec4(position, 1.); vec3 n = normal;
+    #ifdef USE_INSTANCING
+      w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
+    #endif
+    w = modelMatrix * w; vW = w.xyz; vNW = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `varying vec3 vW, vNW, vP; ${AIR}
     void main(){ float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
       gl_FragColor = vec4(airAt(mix(vec3(1.5, .42, .08), vec3(4.6, 2.35, .85), k * k) * rib * (1. - .25 * vP.y), vW), 1.); }`,

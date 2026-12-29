@@ -1,17 +1,51 @@
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { _roots, advance } from "@react-three/fiber";
-import Valley, { type Tier } from "../../src/world/Valley";
+import type { Look, Tier } from "../../src/world/Valley";
+import World from "../../src/world/World";
+import { towns } from "./sample";
 
-// #high, #medium or #low fixes the quality, for testing
-const fixed = ["high", "medium", "low"].find((t) => t === location.hash.slice(1)) as Tier | undefined;
+// The address after # picks what to show, for example #half,grey,low
+const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
+const tier = has<Tier>("high", "medium", "low"), look = has<Look>("grey", "real") ?? "real";
+type Year = keyof typeof towns;
+const YEARS: [Year, string][] = [["empty", "Empty"], ["half", "Half a year"], ["full", "Full year"]];
+
+const expose = (travel: unknown) => { Object.assign(window, { travel }); };
+function Page() {
+  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "heavy") ?? "full"), [town, setTown] = useState(() => towns[year]()), [note, setNote] = useState("");
+  return (
+    <>
+      <World town={town} base="./world/" look={look} tier={tier} onEdit={() => { setNote("In the app, this opens the entry to edit. These entries are made up."); setTimeout(() => setNote(""), 5000); }} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
+      <div className="years" role="group" aria-label="How full the valley is">{YEARS.map(([id, name]) => <button key={id} aria-pressed={id === year} onClick={() => { setYear(id); setTown(towns[id]()); }}>{name}</button>)}</div>
+      {note && <p className="note" role="status">{note}</p>}
+    </>
+  );
+}
 // Let the first words paint before the heavy work starts
-requestAnimationFrame(() => setTimeout(() => createRoot(document.getElementById("root")!).render(<Valley base="./world/" tier={fixed} onReady={() => document.getElementById("wait")?.remove()} onTier={(t) => { document.documentElement.dataset.tier = t; }} />), 30));
+requestAnimationFrame(() => setTimeout(() => createRoot(document.getElementById("root")!).render(<Page />), 30));
 
 // For testing: draws n frames back to back and waits for the graphics chip each time. Works even in a hidden tab
+const canvas = () => document.querySelector("canvas")!;
 Object.assign(window, {
-  stage: () => _roots.get(document.querySelector("canvas")!)!.store.getState(),
+  stage: () => _roots.get(canvas())!.store.getState(),
+  /** Moves time on by hand, as if `seconds` had passed */
+  pass(seconds: number) { const t = (window as unknown as { travel: { step: (dt: number) => void } }).travel; for (let k = 0; k < seconds; k += 0.05) t.step(0.05); advance(performance.now()); advance(performance.now()); },
+  /** Small pictures of many moments on one sheet. Each step is a name and something to do first */
+  async sheet(steps: [string, () => void, number?][], columns = 4, width = 320) {
+    const c = canvas(), h = Math.round((width * c.height) / c.width), out = document.createElement("canvas"), x = out.getContext("2d")!;
+    out.width = width * columns; out.height = (h + 18) * Math.ceil(steps.length / columns); x.fillStyle = "#111"; x.fillRect(0, 0, out.width, out.height); x.font = "13px sans-serif";
+    for (const [i, [name, act, seconds]] of steps.entries()) {
+      act();
+      for (let k = 0; k < 4; k++) { await new Promise((r) => setTimeout(r, 20)); (window as unknown as { pass: (s: number) => void }).pass((seconds ?? 6) / 4); }
+      const px = (i % columns) * width, py = Math.floor(i / columns) * (h + 18);
+      x.drawImage(c, px, py + 18, width, h); x.fillStyle = "#fff"; x.fillText(name, px + 4, py + 13);
+    }
+    document.getElementById("sheet")?.remove(); out.id = "sheet"; out.style.cssText = "position:fixed;inset:0;z-index:9;width:100%;height:100%;object-fit:contain;background:#111"; document.body.append(out);
+    return out.width + "x" + out.height;
+  },
   bench(n = 40) {
-    const gl = document.querySelector("canvas")!.getContext("webgl2")!, px = new Uint8Array(4), t: number[] = [];
+    const gl = canvas().getContext("webgl2")!, px = new Uint8Array(4), t: number[] = [];
     for (let i = 0; i < n; i++) { const a = performance.now(); advance(a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); }
     t.splice(0, 5); t.sort((a, b) => a - b);
     return { ms: +t[t.length >> 1].toFixed(1), slowest: +t[Math.floor(t.length * 0.95)].toFixed(1), canvas: gl.drawingBufferWidth + "x" + gl.drawingBufferHeight, tier: document.documentElement.dataset.tier };
