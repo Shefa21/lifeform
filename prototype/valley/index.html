@@ -16,6 +16,10 @@ div:has([data-stop]:not([data-stop="valley"])) ~ .years, [data-stop]:not([data-s
 .add { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .add ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: min(420px, 90vw); }
 .add button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 6px; background: rgb(22 25 38 / 0.8); color: #fff; font: 600 16px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.told { position: fixed; left: 0; right: 0; bottom: 0; padding: 60px max(24px, 8vw) max(24px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(8 9 16 / 0.8)); color: #fff; }
+.told p { margin: 0 0 14px; font: 800 clamp(1.3rem, 4vw, 2rem)/1.2 inherit; font-size: clamp(1.3rem, 4vw, 2rem); font-weight: 800; }
+.told div { display: flex; gap: 8px; }
+.told button { min-height: 48px; padding: 0 20px; border: 0; border-radius: 6px; background: rgb(22 25 38 / 0.8); color: #fff; font: 600 16px/1.2 inherit; cursor: pointer; }
 .note { position: fixed; top: 40%; left: 50%; transform: translateX(-50%); width: min(320px, 80vw); margin: 0; padding: 14px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.92); color: #fff; font-size: 16px; line-height: 1.45; }
 </style>
 </head>

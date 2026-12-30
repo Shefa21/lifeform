@@ -18,7 +18,7 @@ const YEARS: [Year, string][] = [["empty", "Before"], ["day1", "Day 1"], ["day7"
 
 const last = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10), ends = (d: string) => last(d.slice(0, 7)) === d;
 const expose = (travel: unknown) => { Object.assign(window, { travel }); };
-function Page() {
+function Page({ wrapped }: { wrapped: () => void }) {
   const [year, setYear] = useState<Year>(words.find((w): w is Year => w in towns) ?? "empty"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState(""), [fresh, setFresh] = useState<string | null>(null), [adding, setAdding] = useState(false), [hour, turn] = useState<Hour>(has(...HOURS) ?? "evening");
   const add = (name: string) => { const next = saved(town, name); setAdding(false); setTown(next.town); setFresh(next.id); };
   const say = (what: string) => { setNote(`In the app, this opens ${what}. These entries are made up.`); setTimeout(() => setNote(""), 5000); };
@@ -27,18 +27,18 @@ function Page() {
       <World goals={goalsOf(town)} goal={goalsOf(town).find((g) => words.includes(`goal=${encodeURIComponent(g.id)}`))?.id} onGoal={() => say("that goal")} town={town} hour={hour} fresh={fresh} base="./world/" look={look} tier={tier} opens={(m) => (m === [...town.days.keys()].pop()?.slice(0, 7) && !ends([...town.days.keys()].pop()!) ? last(m) : null)} onEdit={() => say("the entry to edit")} onDay={() => say("that day in the log")} onMonth={() => say("that month's Wrapped")} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
       <div className="years" role="group" aria-label="How full the valley is">{YEARS.map(([id, name]) => <button key={id} aria-pressed={id === year} onClick={() => { setYear(id); setTown(towns[id]()); }}>{name}</button>)}</div>
       <div className="years hours" role="group" aria-label="Time of day">{HOURS.map((h) => <button key={h} aria-pressed={h === hour} onClick={() => turn(h)}>{h[0].toUpperCase() + h.slice(1)}</button>)}</div>
-      <div className="add">{adding && <ul>{WORDS.map((name) => <li key={name}><button onClick={() => add(name)}>{name}</button></li>)}</ul>}<button aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Save an entry"}</button></div>
+      <div className="add">{adding && <ul>{WORDS.map((name) => <li key={name}><button onClick={() => add(name)}>{name}</button></li>)}</ul>}{!adding && <button onClick={wrapped}>See Wrapped</button>}<button aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Save an entry"}</button></div>
       {note && <p className="note" role="status">{note}</p>}
     </>
   );
 }
 /** #wrapped shows how Wrapped moves through the valley. In the app these numbers come from the database. */
-const Demo = () => {
+const Demo = ({ close }: { close?: () => void }) => {
   const [index, go] = useState(0), [there, arrive] = useState(false), [town] = useState(() => towns.day365()), [halts] = useState(() => screens.map((x) => haltFor(x, town, categories, { start: "2027-12-01", end: "2027-12-31" }))), s = screens[index];
   return (
     <>
       <div style={{ position: "fixed", inset: 0 }}><Through town={town} halts={halts} index={index} base="./world/" tier={tier} font="Arial Black, sans-serif" onReady={() => { document.documentElement.dataset.ready = "1"; }} onArrive={arrive} onTravel={expose} /></div>
-      <button className="note" style={{ border: 0, textAlign: "left" }} onClick={() => go((index + 1) % screens.length)}>{index + 1}. {s.kind === "fact" ? [s.before, s.big, s.after].join(" ") : s.kind} {there ? "" : "…"}</button>
+      <div className="told"><p>{"title" in s ? s.title : s.kind === "fact" ? [s.before, s.big + (/^\d/.test(s.after ?? "") ? "," : ""), s.after].filter(Boolean).join(" ") : ""}</p><div><button data-there={there} onClick={() => go((index + 1) % screens.length)}>{index + 1 < screens.length ? "Next" : "Again"}</button>{close && <button onClick={close}>Close</button>}</div></div>
     </>
   );
 };
@@ -46,13 +46,14 @@ const fact = (about: About, before: string, big: string, after = ""): Screen => 
 const screens: Screen[] = [
   { kind: "cover", title: "December 2027", line: "You logged on 31 days." }, { kind: "fact", before: "You logged", big: "131 hours" },
   fact({ category: "Studying" }, "You spent", "26 hours 5 minutes", "studying"), fact({ category: "Friends" }, "You spent", "14 hours", "with friends"), fact({ category: "Rest" }, "You spent", "6 hours 20 minutes", "resting"),
-  fact({ category: "Work" }, "You spent", "58 hours", "working"), fact({ category: "Walking" }, "You walked for", "320 minutes"), fact({ category: "Family" }, "You spent", "9 hours", "with family"),
+  fact({ category: "Work" }, "You spent", "58 hours", "working"), fact({ category: "Walking" }, "You walked for", "5 hours 20 minutes"), fact({ category: "Family" }, "You spent", "9 hours", "with family"),
   fact({ category: "Social media", less: true }, "Social media took", "22 hours", "6 hours more than in November"), fact({ goal: "Pass the biology exam" }, "", "12 hours", "went toward Pass the biology exam"), fact({ month: "2027-12" }, "The month with the most time logged was", "December"),
   { kind: "end", title: "That was December", lines: [] },
 ];
+const Preview = () => { const [on, set] = useState(false); return on ? <Demo close={() => set(false)} /> : <Page wrapped={() => set(true)} />; };
 const root = document.getElementById("root")!;
 // Let the first words paint before the heavy work starts
-requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError: () => setTimeout(() => { root.innerHTML = '<p class="note">This browser stopped drawing in 3D. Reload the page to try again. In the app, the list version is offered here.</p>'; }) }).render(words.includes("wrapped") ? <Demo /> : <Page />), 30));
+requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError: () => setTimeout(() => { root.innerHTML = '<p class="note">This browser stopped drawing in 3D. Reload the page to try again. In the app, the list version is offered here.</p>'; }) }).render(words.includes("wrapped") ? <Demo /> : <Preview />), 30));
 
 // For testing: draws n frames back to back and waits for the graphics chip each time. Works even in a hidden tab
 const canvas = () => document.querySelector("canvas")!;
