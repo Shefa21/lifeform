@@ -43,8 +43,8 @@ export const land = (p: Pictures, contact: Texture, life: Texture) => solid(/* g
     float d = R / 60.; vec4 ms2 = texture2D(uMoss, vW.zx / 11.3); ms.rgb = mix(ms.rgb, ms2.rgb, clamp(d, .25, .8));
     ms.rgb = mix(vec3(dot(ms.rgb, vec3(.3, .6, .1))), ms.rgb, .72) * mix(vec3(.3, .37, .27), vec3(.56, .54, .4), smoothstep(.3, .7, macro.g)) * mix(.72, 1.2, texture2D(uNoise, vW.xz * .031).b);
     float wp = smoothstep(.34, .06, y + (patchy.r - .5) * .34) * 1.6, ws = smoothstep(.5, .72, patchy.g * .55 + macro.b * .5) * 1.1 + smoothstep(.75, .25, y) * .55; ws *= mix(1., .3, smoothstep(14., 46., R)); float wr = smoothstep(.72, 1.5, steep + (patchy.g - .5) * .7) * 1.5;
-    // Where nothing has grown yet: dry earth, with a paler crust and fine cracks
-    float bare = 1. - life; vec3 crust = mix(so.rgb * vec3(1.02, .96, .88), earth * (.55 + so.a * .75), .62) * mix(1.5, 1.05, wp);
+    // Where nothing has grown yet: dry earth, with a paler crust and fine cracks. Rock stays covered: from afar its dark patches look like bushes
+    float bare = 1. - life; wr *= mix(.2, 1., life); vec3 crust = mix(so.rgb * vec3(1.02, .96, .88), earth * (.55 + so.a * .75), .62) * mix(1.5, 1.05, wp);
     vec4 a = vec4(ms.a + .35 - bare * 2., so.a + ws * life - .15 + bare * .55, pb.a + wp - .5, rk.a + wr - .6); float top = max(max(a.x, a.y), max(a.z, a.w)) - .14; a = max(a - top, 0.); a /= dot(a, vec4(1.));
     vec3 nearCol = ms.rgb * a.x + mix(so.rgb * mix(.6, .4, smoothstep(9., 24., R)), crust, bare) * a.y + pb.rgb * mix(.34, .28, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
     nearCol *= mix(1., mix(1., .5, life), smoothstep(60., 110., R));

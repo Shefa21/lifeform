@@ -24,8 +24,9 @@ function Page() {
     </>
   );
 }
+const root = document.getElementById("root")!;
 // Let the first words paint before the heavy work starts
-requestAnimationFrame(() => setTimeout(() => createRoot(document.getElementById("root")!).render(<Page />), 30));
+requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError: () => setTimeout(() => { root.innerHTML = '<p class="note">This browser stopped drawing in 3D. Reload the page to try again. In the app, the list version is offered here.</p>'; }) }).render(<Page />), 30));
 
 // For testing: draws n frames back to back and waits for the graphics chip each time. Works even in a hidden tab
 const canvas = () => document.querySelector("canvas")!;

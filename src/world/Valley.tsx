@@ -445,7 +445,11 @@ export default function Valley({ town, travel, base = "/world/", look = "real", 
   const dpr = useSyncExternalStore(onResize, () => sharpness(q), () => 1);
   if (failed) throw new Error("The valley cannot be drawn here"); // whoever shows the World offers the list instead
   return (
-    <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} onCreated={(s) => { s.gl.localClippingEnabled = true; }} style={{ touchAction: "none" }} aria-hidden>
+    <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} onCreated={(s) => {
+      s.gl.localClippingEnabled = true;
+      // The browser can take the graphics away while the World is open, mostly on phones. Then the list is offered too
+      s.gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true });
+    }} style={{ touchAction: "none" }} aria-hidden>
       {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );
