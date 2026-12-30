@@ -9,14 +9,24 @@ const tabs = [
   { href: "/wrapped", label: "Wrapped" },
 ];
 
-export function Tabs({ world }: { world: boolean }) {
+/** `quiet`: only words, over the picture on Today. Its own place and colours come from the class. */
+export function Tabs({ world, quiet }: { world: boolean; quiet?: string }) {
   const path = usePathname();
+  const list = world ? [...tabs, { href: "/world", label: "World" }] : tabs;
+  if (quiet)
+    return (
+      <nav aria-label="Main" className={quiet}>
+        {[...list, { href: "/settings", label: "Settings" }].map(({ href, label }) => (
+          <Link key={href} href={href} aria-current={href === "/" ? "page" : undefined}>{label}</Link>
+        ))}
+      </nav>
+    );
   return (
     <nav
       aria-label="Main"
       className="sticky bottom-0 -mx-5 flex border-t border-lichen bg-mist px-5 pb-[env(safe-area-inset-bottom)] md:static md:mx-0 md:gap-8 md:border-t-0 md:border-b md:px-0 md:pt-6"
     >
-      {(world ? [...tabs, { href: "/world", label: "World" }] : tabs).map(({ href, label }) => {
+      {list.map(({ href, label }) => {
         const current = href === "/" ? path === "/" : path.startsWith(href);
         return (
           <Link

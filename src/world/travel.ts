@@ -25,6 +25,8 @@ export class Travel {
   /** Which month's mountain is under a line of sight. Set by whoever draws the valley. */
   mountain: ((eye: V3, direction: V3) => string | null) | null = null;
   see(mountain: Travel["mountain"]) { this.mountain = mountain; }
+  /** A fixed view, for taking pictures. */
+  pose: (View & { fov: number }) | null = null;
   /** With reduced motion there is no flight: the picture fades to the next stop. */
   get still() { return this.quiet; }
   setStill(on: boolean) { this.quiet = on; }
@@ -49,11 +51,11 @@ export class Travel {
   get last() { return this.way?.last ?? 0; }
   pieces(id = this.place) { return id ? (this.town.places[id]?.pieces ?? []) : []; }
 
-  /** Straight to a newly saved entry, which is set down once we are there. Without a place of its own, to the tree of its day. */
-  show(id: string) {
+  /** Straight to one entry. A newly saved one is `carried`: set down once we are there. Without a place of its own, to the tree of its day. */
+  show(id: string, carried = true) {
     const place = PLACE_IDS.find((p) => this.pieces(p).some((e) => e.id === id));
     if (!place) { const day = [...this.town.days].find(([, list]) => list.some((e) => e.id === id)); if (day) this.go({ kind: "day", date: day[0] }); return; }
-    const e = this.pieces(place).find((x) => x.id === id)!, begin = () => { this.go(place); this.open(e); if (!this.still) { this.arriving = e; this.came = 0; } this.tell(); };
+    const e = this.pieces(place).find((x) => x.id === id)!, begin = () => { this.go(place); this.open(e); if (carried && !this.still) { this.arriving = e; this.came = 0; } this.tell(); };
     if (this.s < 0.03) begin(); else { this.target = 0; this.then = begin; this.tell(); }
   }
   /** Whoever goes on before the piece is down finds it in its place. */

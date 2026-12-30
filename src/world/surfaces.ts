@@ -145,6 +145,8 @@ export const dome = (sky: Texture) => new ShaderMaterial({
       vec3 t = pow(texture2D(uDome, clamp(u, .002, .998)).rgb, vec3(2.2)), c = t / max(1. - t, .02);
       float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, .86), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.1, .95, .86), vec3(.4, .55, .72), smoothstep(.02, .42, n.y)) * uSky * 1.25;
       if (uDawn > 0.) { float veil = dot(t, vec3(.33)); c = mix(c, firstLight(n) * (.86 + .5 * smoothstep(.25, .8, veil)), uDawn); }
+      if (uDay > 0.) c = mix(c, noon(n, dot(t, vec3(.33))), uDay);
+      if (uNight > 0.) c = c * vec3(.07, .11, .24) + vec3(.004, .007, .017) + stars(n) * (1. - smoothstep(.45, .8, dot(t, vec3(.33))));
       // The same fog as on the ground, thinner straight up
       float glow = max(dot(normalize(vec3(n.x, 0., n.z)), uGlowDir), 0.); glow *= glow * exp(-max(n.y, 0.) * 2.5);
       c = mix(mix(uHazeCool, uHazeWarm, glow) * 1.3 + .012, c, exp(-uThick * (1. + 1.7 * uThick * uThick) * 5. / (max(n.y, 0.) * 6. + .35)));

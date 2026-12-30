@@ -16,7 +16,7 @@ function Beside({ travel }: { travel: Travel }) {
   return <span className={css.pair}>{([[-1, "Earlier"], [1, "Later"]] as const).map(([d, word]) => { const other = travel.next(d); return <button key={word} className={css.button} disabled={!other} onClick={() => other && travel.go(other)}>{word}</button>; })}</span>;
 }
 
-export default function World({ town, base, look, tier, home, fresh, onShown, onEdit, onDay, onMonth, opens, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; /** What stands at the top while the whole valley is shown, such as the way out. */ home?: ReactNode; /** An entry that was just saved. The World goes to it and sets it down. */ fresh?: string | null; onShown?: () => void; onEdit: (e: Entry) => void; /** Opens one day of the log. */ onDay: (date: string) => void; /** Opens a month's Wrapped. */ onMonth: (month: string) => void; /** The day a month's Wrapped opens, or null when it is open already. */ opens: (month: string) => string | null; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
+export default function World({ town, base, look, tier, home, fresh, standing, onShown, onEdit, onDay, onMonth, opens, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; /** What stands at the top while the whole valley is shown, such as the way out. */ home?: ReactNode; /** An entry that was just saved. The World goes to it and sets it down. */ fresh?: string | null; /** It was only asked for, and stands there already. */ standing?: boolean; onShown?: () => void; onEdit: (e: Entry) => void; /** Opens one day of the log. */ onDay: (date: string) => void; /** Opens a month's Wrapped. */ onMonth: (month: string) => void; /** The day a month's Wrapped opens, or null when it is open already. */ opens: (month: string) => string | null; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
   const [travel] = useState(() => new Travel({ yaw: 0.05, pitch: 0.112 }, town));
   const [, redraw] = useReducer((n: number) => n + 1, 0), [open, setOpen] = useState(false), [ready, setReady] = useState(false), first = useRef(true);
   useEffect(() => travel.watch(redraw), [travel]);
@@ -24,7 +24,7 @@ export default function World({ town, base, look, tier, home, fresh, onShown, on
   useEffect(() => { if (first.current) first.current = false; else travel.refresh(town); }, [travel, town]);
   useEffect(() => { const m = matchMedia("(prefers-reduced-motion: reduce)"), set = () => travel.setStill(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, [travel]);
   const shown = useRef<string | null>(null);
-  useEffect(() => { if (ready && fresh && shown.current !== fresh) { shown.current = fresh; travel.show(fresh); onShown?.(); } }, [ready, fresh, travel, onShown]);
+  useEffect(() => { if (ready && fresh && shown.current !== fresh) { shown.current = fresh; travel.show(fresh, !standing); onShown?.(); } }, [ready, fresh, standing, travel, onShown]);
   const built = useMemo(() => PLACE_IDS.filter((id) => town.places[id]), [town]);
   const drawn = useCallback(() => { setReady(true); onReady?.(); }, [onReady]);
   const { stop, place, entry, look: seen } = travel, day = stop === "day" ? seen : null, month = stop === "month" ? seen : null, at = place && stop !== "valley" ? PLACES[place] : null, piece = stop === "piece" ? entry : null, count = place ? travel.pieces().length : 0;

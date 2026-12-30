@@ -1,0 +1,170 @@
+/* Today: the valley right now, with the day written on its dark water.
+   The first group below is all that a choice of type changes. */
+.today {
+  --say: var(--font-say), sans-serif;
+  --say-weight: 800;
+  --say-size: 1.12;
+  --say-lines: 0.98;
+  --say-lines-bn: 1.16;
+  --say-track: -0.005em;
+  --tell: var(--font-tell), sans-serif;
+  --tell-weight: 300;
+  --tell-size: 1rem;
+
+  --deep: #131b25;
+  --paper: #f7f1e5;
+  --lamp: #f4bd6e;
+  /* The picture is 900 by 1948. Words begin 45% down, or halfway down a short screen */
+  --edge: 1.25rem;
+  --from: min(97.4vw, 50svh);
+  --lift: calc(var(--from) - 97.4vw);
+  --foot: calc(8.25rem + env(safe-area-inset-bottom));
+
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--from) var(--edge) var(--foot);
+  background: var(--deep);
+  color: var(--paper);
+  font-family: var(--tell);
+  font-size: var(--tell-size);
+  font-weight: var(--tell-weight);
+  font-variant-numeric: lining-nums;
+}
+.today[data-hour="morning"] { --deep: #1d2325; }
+.today[data-hour="day"] { --deep: #16302f; }
+.today[data-hour="night"] { --deep: #04070f; }
+.today a { color: inherit; text-decoration: none; }
+.today :focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; }
+
+.valley { position: absolute; z-index: -1; top: var(--lift); left: 0; width: 100%; height: auto; aspect-ratio: 900 / 1948; }
+.valley img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* Another day is remembered, not seen */
+.today[data-past] .valley img { filter: saturate(0.45) brightness(0.8); }
+
+.date { display: flex; align-items: center; min-height: 2.75rem; margin: 0 -0.9rem 0.4rem 0; }
+.date a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.4rem; opacity: 0.8; }
+.date > div { position: relative; margin-right: auto; }
+.date > div:focus-within { outline: 2px solid var(--lamp); outline-offset: 4px; }
+.date h1 { font: inherit; line-height: 2.75rem; white-space: nowrap; }
+.date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+/* Nothing written yet: the date rests just above the line, and the water stays empty */
+.today[data-count="0"] .date { margin-top: auto; }
+
+.note { margin: 0 0 1rem; max-width: 34rem; }
+.note button { min-height: 2.75rem; color: var(--lamp); text-align: left; }
+
+.day { display: flex; flex-direction: column; gap: 2.1rem; margin: 0; padding: 0; list-style: none; }
+.today[data-count="1"] .day { margin-top: 0.4rem; }
+.entry { --own: calc(var(--fit) * var(--say-size) * 1rem); display: flow-root; }
+.said { display: block; }
+.text {
+  display: block;
+  font-family: var(--say);
+  font-weight: var(--say-weight);
+  font-size: var(--own);
+  line-height: var(--say-lines);
+  letter-spacing: var(--say-track);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+.text:lang(bn) { line-height: var(--say-lines-bn); letter-spacing: 0; }
+.small { display: block; margin-top: 0.5rem; line-height: 1.4; }
+.time { margin-right: 0.75em; color: var(--lamp); white-space: nowrap; }
+
+/* The thing it became, standing at the water's edge with its reflection */
+.object { --box: 5.9rem; float: right; position: relative; width: calc(var(--box) * var(--scale)); min-width: 2.75rem; aspect-ratio: 1; margin: 0 -0.35rem 0.9rem 0.9rem; }
+.today[data-count="1"] .object { --box: 8.6rem; }
+.object img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.object img + img { position: absolute; top: calc(100% - 1px); left: 0; transform: scaleY(-1); opacity: 0.3; filter: blur(1.5px); mask-image: linear-gradient(to top, #000, transparent 42%); pointer-events: none; }
+
+/* A new one comes down onto the water while its reflection rises to meet it */
+.entry[data-new] .object img { animation: down 1.3s 0.35s cubic-bezier(0.22, 0.8, 0.24, 1) both; }
+.entry[data-new] .object img + img { animation-name: up; }
+.entry[data-new] .said { animation: seen 0.7s ease-out both; }
+@keyframes down { from { transform: translateY(-3.4rem); opacity: 0; } 45% { opacity: 1; } }
+@keyframes up { from { transform: translateY(3.4rem) scaleY(-1); opacity: 0; } 60% { opacity: 0.06; } }
+@keyframes seen { from { opacity: 0; } }
+
+/* The foot of the page: the line to write on, and the ways out. The water closes over what scrolls under it */
+.foot { position: fixed; z-index: 1; right: 0; bottom: 0; left: 0; padding: 2.6rem var(--edge) env(safe-area-inset-bottom); background: linear-gradient(transparent, var(--deep) 2.3rem); pointer-events: none; }
+.foot > * { pointer-events: auto; }
+.tabs { display: flex; justify-content: space-between; margin: 0 -0.4rem; }
+.tabs a { display: grid; place-items: center; min-height: 3.25rem; padding: 0 0.4rem; font-size: 0.95rem; opacity: 0.82; }
+.tabs a[aria-current] { opacity: 1; color: var(--lamp); }
+
+/* The line, and the rest of the form when it is open. The words of the form keep their names; here they get this page's colours */
+.write {
+  --color-ink: var(--paper);
+  --color-mist: var(--deep);
+  --color-lichen: rgb(255 255 255 / 0.13);
+  --color-river: var(--lamp);
+  --color-river-dark: #ffd394;
+}
+.line {
+  display: block;
+  width: 100%;
+  height: 3.1rem;
+  padding: 0.55rem 0 0.4rem 0.45rem;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  /* A cursor that waits for you. The real one takes its place */
+  background: linear-gradient(var(--lamp), var(--lamp)) 0 0.72rem / 2px 1.75rem no-repeat;
+  caret-color: var(--lamp);
+  color: var(--paper);
+  font-family: var(--say);
+  font-weight: var(--say-weight);
+  font-size: calc(1.5rem * var(--say-size));
+  line-height: 1.25;
+}
+.today .line:focus-visible { outline: none; }
+.write[data-open] .line, .line:not(:placeholder-shown) { padding-left: 0; background: none; }
+.line::placeholder { color: var(--paper); opacity: 0.88; }
+.kept { display: block; margin-bottom: 0.35rem; color: var(--lamp); }
+.write[data-open] { position: fixed; z-index: 2; inset: 0; overflow-y: auto; padding: max(1rem, env(safe-area-inset-top)) var(--edge) 0; background: var(--deep); animation: seen 0.2s ease-out; }
+.write[data-open] .line { height: auto; min-height: 5rem; field-sizing: content; font-size: calc(1.9rem * var(--say-size)); line-height: 1.12; }
+.write[data-open] .line:lang(bn) { line-height: 1.3; }
+.write :global(.field) { border: 0; border-bottom: 1px solid rgb(255 255 255 / 0.4); border-radius: 0; padding-inline: 0; background: none; color: var(--paper); }
+.write :global(.label) { font-weight: var(--tell-weight); opacity: 0.85; }
+.write :global(.choice) { min-width: 2.75rem; padding-inline: 0; margin-right: 1.1rem; background: none; border-radius: 0; font-size: 1.15rem; }
+.write :global(.choice:has(:checked)), .write :global(.choice[aria-pressed="true"]) { background: none; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
+.write :global(.button-main) { color: #20170a; border-radius: 0.2rem; }
+
+@media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
+  /* The picture is 1440 by 900. The date and the ways out stand on the left, the day on the right */
+  .today {
+    --edge: clamp(2rem, 4.5vw, 5rem);
+    --side: 15rem;
+    --from: min(33.5vw, 54svh);
+    --lift: calc(var(--from) - 33.5vw);
+    --foot: 8rem;
+    --tell-size: 1.08rem;
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 58rem);
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(1rem, 3vw, 4rem);
+  }
+  .valley { aspect-ratio: 1440 / 900; }
+  .date { grid-area: 1 / 1; align-self: start; }
+  .today[data-count="0"] .date { margin-top: 0; }
+  .note { grid-area: 2 / 1; }
+  .date { margin-right: 0; }
+  .date > div { margin-right: 0.6rem; }
+  .date a { width: 2rem; }
+  .day { grid-area: 1 / 2 / span 3; gap: 2.1rem; padding-top: 0.35rem; }
+  .entry { --own: calc(var(--fit) * var(--say-size) * 1.42rem); display: grid; grid-template-columns: 8rem minmax(0, 1fr); column-gap: 1.6rem; align-items: end; }
+  .object { --box: 8rem; float: none; justify-self: end; margin: 0 0 0.3rem; }
+  .today[data-count="1"] .object { --box: 8rem; }
+  .foot { padding: 3rem var(--edge) 1.4rem; display: grid; grid-template-columns: var(--side) minmax(0, 58rem); column-gap: clamp(1rem, 3vw, 4rem); align-items: end; }
+  .tabs { position: fixed; bottom: 1.5rem; left: var(--edge); display: grid; justify-items: start; margin: 0; }
+  .tabs a { min-height: 2.1rem; padding: 0; font-size: 1.08rem; }
+  .tabs a:hover, .date a:hover, .said:hover .small { opacity: 1; }
+  .write { grid-area: 1 / 2; padding-left: 9.6rem; }
+  .line { font-size: calc(2rem * var(--say-size)); height: 3.9rem; background-size: 2px 2.3rem; }
+  .said:hover .text { color: #fff; }
+  .write[data-open] { padding: 3rem max(var(--edge), calc(50vw - 23rem)) 0; }
+}

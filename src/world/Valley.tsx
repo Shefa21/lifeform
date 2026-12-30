@@ -69,7 +69,7 @@ async function unpack(url: string, upright: boolean): Promise<Texture> {
   t.flipY = upright;
   return t;
 }
-async function load(base: string): Promise<Kit> {
+export async function load(base: string): Promise<Kit> {
   const names: Record<keyof Pictures, string> = { rock: "rock", moss: "moss", soil: "soil", pebbles: "pebbles", wall: "wall", roof: "roof", bark: "bark", foliage: "foliage", sky: "sky", ripples: "ripples", noise: "noise", stonesColour: "stones-colour", stonesNormal: "stones-normal", landNormal: "land-normal", landCover: "land-cover" };
   const picture = async (name: keyof Pictures) => {
     const map = name === "landNormal" || name === "landCover", t = await unpack(`${base}${names[name]}.webp`, !map);
@@ -155,7 +155,7 @@ function useVisit(town: Built, travel: Travel, near: number): Visit | null {
 }
 
 /** Everything that grows and every stone, shaped once when the World opens, a little at a time while the worker is busy. */
-async function shape(kit: Kit, gl: WebGLRenderer) {
+export async function shape(kit: Kit, gl: WebGLRenderer) {
   const step = async <T,>(f: () => T) => { const r = f(); await breathe(); return r; }, all = async <T,>(list: (() => T)[]) => { const out: T[] = []; for (const f of list) out.push(await step(f)); return out; };
   const map = kit.pictures.foliage;
   const firTrees = await all([() => fir(41, 25, 0.175), () => fir(43, 21, 0.2), () => fir(47, 28, 0.15), () => fir(53, 19, 0.165)]), oaks = await all([() => oak(2, 7, 150, 0.15), () => oak(3, 6, 130, 0.16), () => oak(5, 8, 150, 0.14), () => oak(8, 6, 120, 0.17)]);
@@ -365,6 +365,8 @@ function Light({ q, made }: { q: Quality; made: Made }) {
     l.target.position.set(4, 0, -92);
     l.target.updateMatrixWorld();
   }, []);
+  // The light can change while the World is open: then the shadows are drawn again
+  useFrame((s) => { const l = ref.current!, to = key.dir.value; if (l.color.equals(key.col.value)) return; l.color.copy(key.col.value); l.position.set(4 + to.x * 170, to.y * 170, -92 + to.z * 170); s.gl.shadowMap.needsUpdate = true; });
   return (
     <directionalLight ref={ref} color={key.col.value} position={[4 + d.x * 170, d.y * 170, -92 + d.z * 170]} intensity={Math.PI} castShadow shadow-mapSize={[q.shadow, q.shadow]} shadow-bias={-0.0008} shadow-normalBias={0.12} shadow-radius={5}
       shadow-camera-left={-105} shadow-camera-right={105} shadow-camera-top={80} shadow-camera-bottom={-60} shadow-camera-near={10} shadow-camera-far={380} />

@@ -41,7 +41,7 @@ export async function saveActivity(input: ActivityInput, isNew: boolean): Promis
   const supabase = await signedIn();
   if (!supabase) return fail(SIGNED_OUT);
 
-  const { data: profile, error: profileError } = await supabase.from("profiles").select("time_zone, world_enabled").single();
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("time_zone").single();
   if (profileError) return saveFailed("Load time zone", profileError);
   const today = localDate(new Date(), profile.time_zone);
   if (parsed.data.local_date > today) return fail("That day hasn't happened yet.");
@@ -54,7 +54,7 @@ export async function saveActivity(input: ActivityInput, isNew: boolean): Promis
   if (error) return saveFailed("Save activity", error);
   if (data.length === 0) return fail("This activity was deleted, so it can't be changed.");
   refresh();
-  redirect(dayPath(parsed.data.local_date, today, isNew && profile.world_enabled ? id : undefined));
+  redirect(dayPath(parsed.data.local_date, today, isNew ? id : undefined));
 }
 
 export async function deleteActivity(id: string, backTo: string): Promise<Result> {

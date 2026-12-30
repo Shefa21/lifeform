@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deleteActivity, saveActivity } from "@/actions/log";
 import { addDays, dayName, dayPath, FIRST_DAY, formatDate, localDate, needsDayQuestion } from "@/lib/dates";
 import { draftKey, forgetDraft, readDraft, writeDraft, type Draft } from "@/lib/draft";
 import { formatMinutes, parseMinutes } from "@/lib/minutes";
 import { NOT_DELETED } from "@/lib/result";
 import { suggest, type PastActivity } from "@/lib/suggest";
+import { isBangla } from "@/lib/today";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 import { useReady } from "./use-device";
+import css from "./today.module.css";
 
 type Choice = { id: string; name: string };
 type Props = {
+  /** On Today: one line to write on. Tapping it opens the rest of the form around it, so the keyboard is there at once. */
+  line?: boolean;
   userId: string;
   timeZone: string;
   today: string;
@@ -34,7 +38,7 @@ export function ActivityForm(props: Props) {
   return <Form key={String(ready)} ready={ready} {...props} />;
 }
 
-function Form({ ready, userId, timeZone, today, date, categories, goals, past = [], savedIds = [], existing }: Props & { ready: boolean }) {
+function Form({ ready, line = false, userId, timeZone, today, date, categories, goals, past = [], savedIds = [], existing }: Props & { ready: boolean }) {
   const key = draftKey(userId, existing?.id);
   const isNew = !existing;
   const blank = (): Draft =>
@@ -47,6 +51,8 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
   const [fields, setFields] = useState<Draft>(() => draft ?? blank());
   const [touched, setTouched] = useState(false);
   const [noteOpen, setNoteOpen] = useState(fields.note !== "");
+  const [open, setOpen] = useState(!line);
+  const box = useRef<HTMLFormElement>(null);
   const [askDay, setAskDay] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -58,7 +64,35 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
     else if (ready && !draft) forgetDraft(localStorage, key);
   }, [draft, fields, key, ready, touched]);
 
+  // While the line is open, the phone's Back closes it instead of leaving the page. The words stay.
+  useEffect(() => {
+    if (!line || !open) return;
+    window.history.pushState(null, "");
+    const close = () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      setOpen(false);
+    };
+    const press = (e: KeyboardEvent) => {
+      if (e.key === "Escape") window.history.back();
+    };
+    addEventListener("popstate", close);
+    addEventListener("keydown", press);
+    return () => {
+      removeEventListener("popstate", close);
+      removeEventListener("keydown", press);
+    };
+  }, [line, open]);
+
   const forget = () => forgetDraft(localStorage, key);
+  const startAgain = () => {
+    forget();
+    setTouched(false);
+    setFields(blank());
+    setNoteOpen(Boolean(existing?.note));
+    setRestored(false);
+    setAskDay(null);
+    setError(null);
+  };
   const set = (change: Partial<Draft>) => {
     setError(null);
     setTouched(true);
@@ -99,58 +133,89 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
 
   return (
     <form
+      ref={box}
       method="post"
       noValidate
-      className="flex flex-1 flex-col"
+      className={line ? css.write : "flex flex-1 flex-col"}
+      data-open={line && open ? "" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1>{isNew ? "Add activity" : "Edit activity"}</h1>
-          {isNew ? <p className="hint">{dayText}</p> : null}
-        </div>
-        <Link href={dayPath(date, today)} className="button-quiet" onClick={forget}>
-          Cancel
-        </Link>
-      </header>
+      {line ? (
+        open ? (
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <p>{dayText}</p>
+            <button type="button" className="button-quiet" onClick={() => { startAgain(); window.history.back(); }}>
+              Cancel
+            </button>
+          </div>
+        ) : fields.text.trim() ? <span className={css.kept}>Not saved yet</span> : null
+      ) : (
+        <header className="flex items-start justify-between gap-4">
+          <div>
+            <h1>{isNew ? "Add activity" : "Edit activity"}</h1>
+            {isNew ? <p className="hint">{dayText}</p> : null}
+          </div>
+          <Link href={dayPath(date, today)} className="button-quiet" onClick={forget}>
+            Cancel
+          </Link>
+        </header>
+      )}
+      {line ? (
+        <textarea
+          id="text"
+          rows={1}
+          className={css.line}
+          lang={isBangla(fields.text) ? "bn" : undefined}
+          aria-label="What did you do?"
+          placeholder="What did you do?"
+          value={fields.text}
+          maxLength={300}
+          autoComplete="off"
+          enterKeyHint="done"
+          onFocus={() => {
+            setOpen(true);
+            box.current?.scrollTo(0, 0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            submit();
+          }}
+          onChange={(e) => set({ text: e.target.value.replace(/\n/g, " ") })}
+        />
+      ) : null}
 
-      <div className="mt-5 space-y-6 pb-6">
+      <div className={line ? "mt-5 space-y-7 pb-6" : "mt-5 space-y-6 pb-6"} hidden={!open}>
         {restored ? (
           <div className="bg-lichen/60 px-4 py-2">
             <p>{isNew ? `This wasn't saved last time. It's for ${formatDate(fields.date)}.` : "These changes weren't saved last time."}</p>
             <button
               type="button"
               className="button-quiet"
-              onClick={() => {
-                forget();
-                setTouched(false);
-                setFields(blank());
-                setNoteOpen(Boolean(existing?.note));
-                setRestored(false);
-                setAskDay(null);
-                setError(null);
-              }}
+              onClick={startAgain}
             >
               {isNew ? "Start a new one" : "Go back to what's saved"}
             </button>
           </div>
         ) : null}
 
-        <div>
-          <label className="label" htmlFor="text">What did you do?</label>
-          <input
-            id="text"
-            className="field"
-            value={fields.text}
-            maxLength={300}
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(e) => set({ text: e.target.value })}
-          />
-        </div>
+        {line ? null : (
+          <div>
+            <label className="label" htmlFor="text">What did you do?</label>
+            <input
+              id="text"
+              className="field"
+              value={fields.text}
+              maxLength={300}
+              autoComplete="off"
+              enterKeyHint="done"
+              onChange={(e) => set({ text: e.target.value })}
+            />
+          </div>
+        )}
 
         {isNew && fields.text === "" && recent.length > 0 ? (
           <section aria-labelledby="recent">
@@ -249,7 +314,7 @@ function Form({ ready, userId, timeZone, today, date, categories, goals, past = 
         )}
       </div>
 
-      <div className="sticky bottom-0 mt-auto space-y-3 border-t border-lichen bg-mist pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div hidden={!open} className="sticky bottom-0 mt-auto space-y-3 border-t border-lichen bg-mist pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ErrorText>{error}</ErrorText>
         {slow && !deleting ? <p role="status">Still saving. The connection is slow. What you typed is kept on this phone.</p> : null}
         {askDay ? (

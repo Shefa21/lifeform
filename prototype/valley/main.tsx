@@ -2,6 +2,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { _roots, advance } from "@react-three/fiber";
 import type { Look, Tier } from "../../src/world/Valley";
+import { setHour, type Hour } from "../../src/world/air";
+import { develop, pack, STILLS, type Shape } from "../../src/world/still";
 import World from "../../src/world/World";
 import { saved, towns, WORDS } from "./sample";
 
@@ -32,7 +34,27 @@ requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError:
 
 // For testing: draws n frames back to back and waits for the graphics chip each time. Works even in a hidden tab
 const canvas = () => document.querySelector("canvas")!;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 Object.assign(window, {
+  setHour,
+  /** The picture for Today, at one time of day. With a name, it is also kept in public/today */
+  async still(shape: Shape, hour: Hour, name?: string) {
+    const w = window as unknown as { travel: { pose: unknown }; pass: (s: number) => void };
+    w.travel.pose = STILLS[shape].pose; setHour(hour);
+    for (let i = 0; i < 4; i++) { w.pass(0.1); await wait(25); }
+    w.pass(0.1);
+    const c = develop(canvas(), shape, hour);
+    if (!name) return c;
+    const file = await pack(c, 185_000), answer = await fetch(`/keep/${name}.webp`, { method: "POST", body: file });
+    return `${name} ${Math.round(file.size / 1024)} KB ${answer.status}`;
+  },
+  /** Waits until the valley is drawn, then keeps its four pictures. The window must have the picture's own size */
+  async shoot(shape: Shape) {
+    const w = window as unknown as { pass: (s: number) => void; still: (s: Shape, h: Hour, n: string) => Promise<string> }, said: string[] = [];
+    for (let i = 0; i < 300 && !document.documentElement.dataset.ready; i++) { await wait(60); try { w.pass(0.05); } catch { /* not there yet */ } }
+    for (const hour of ["morning", "day", "evening", "night"] as const) said.push(await w.still(shape, hour, `${words[0]}-${shape}-${hour}`));
+    return said.join(", ");
+  },
   stage: () => _roots.get(canvas())!.store.getState(),
   /** Moves time on by hand, as if `seconds` had passed */
   pass(seconds: number) { const t = (window as unknown as { travel: { step: (dt: number) => void } }).travel; for (let k = 0; k < seconds; k += 0.05) t.step(0.05); advance(performance.now()); advance(performance.now()); },

@@ -19,6 +19,12 @@ export function formatMinutes(total: number): string {
   return minutes === 0 ? plural(hours, "hour") : `${plural(hours, "hour")} ${plural(minutes, "minute")}`;
 }
 
+/** "45m", "2h", "1h 30m". For small places where the time must stay on one line. */
+export function shortMinutes(total: number): string {
+  const hours = Math.floor(total / 60), minutes = total % 60;
+  return [hours ? `${hours}h` : "", minutes || !hours ? `${minutes}m` : ""].filter(Boolean).join(" ");
+}
+
 export function countActivities(n: number): string {
   return n === 1 ? "1 activity" : `${n.toLocaleString("en-US")} activities`;
 }

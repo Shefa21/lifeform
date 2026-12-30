@@ -3,14 +3,16 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, type Group, type InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, Vector2, Vector3 } from "three";
 import { bookCloth, DESK, floorBoards, furniture, hand, HANGING, indoor, roofWood, stoneWall } from "./indoors";
+import { clothOf } from "./objects";
 import { bookAt, LIBRARY, PLAN, SHELF, toLocal } from "./plan";
 import { hallLining, Kit } from "./shapes";
 import { paper } from "./surfaces";
 import { sizeOf, type Entry } from "./town";
 import type { Travel } from "./travel";
 
-const PER = SHELF.rows * SHELF.across, CLOTH = ["#5a1f1c", "#23402f", "#1f2f4d", "#6b4a22", "#4a3324", "#7a5a2c", "#2b4c50", "#472338", "#8a6f45", "#2c2f35", "#70341f", "#4c5230"];
-const cloth = (piece: number) => new Color(CLOTH[(piece * 7 + Math.floor(piece / 5) * 3) % CLOTH.length]).multiplyScalar(0.85 + ((piece * 0.618) % 1) * 0.4);
+export const CLOTH = ["#5a1f1c", "#23402f", "#1f2f4d", "#6b4a22", "#4a3324", "#7a5a2c", "#2b4c50", "#472338", "#8a6f45", "#2c2f35", "#70341f", "#4c5230"];
+const PER = SHELF.rows * SHELF.across;
+const cloth = (piece: number) => new Color(CLOTH[clothOf(piece)]).multiplyScalar(0.85 + ((piece * 0.618) % 1) * 0.4);
 
 /** `begun`: only the first bookcase, while the hall is still being built. */
 function room(begun: boolean) {

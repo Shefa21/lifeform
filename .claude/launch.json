@@ -1,7 +1,8 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "lifeform", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
-    { "name": "valley", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "prototype/valley", "--port", "5179", "--strictPort"], "port": 5179 }
+    {"name":"lifeform","runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":3000},
+    {"name":"valley","runtimeExecutable":"npx","runtimeArgs":["vite","prototype/valley","--port","5179","--strictPort"],"port":5179},
+    {"name":"today","runtimeExecutable":"npx","runtimeArgs":["vite","prototype/today","--port","5180","--strictPort"],"port":5180}
   ]
 }

@@ -140,15 +140,16 @@ export default function Explore({ town, travel, onAway }: { town: Town; travel: 
   useFrame((state, dt) => {
     const cam = state.camera as PerspectiveCamera, tall = size.width < size.height, l = look.current, ease = travel.still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8), at = travel.step(dt);
     l.x += (l.tx - l.x) * ease; l.y += (l.ty - l.y) * ease;
-    const zooms = ZOOMS[tall ? "tall" : "wide"], kinds = travel.last === 3 || PLAN[travel.place ?? "table"].inside ? [0, 1, 2, 3] : [0, 1, 3, 3], i = Math.floor(travel.s), a = zooms[kinds[i]], b = zooms[kinds[Math.min(3, i + 1)]], fov = a + (b - a) * (travel.s - i);
+    const zooms = ZOOMS[tall ? "tall" : "wide"], kinds = travel.last === 3 || PLAN[travel.place ?? "table"].inside ? [0, 1, 2, 3] : [0, 1, 3, 3], i = Math.floor(travel.s), a = zooms[kinds[i]], b = zooms[kinds[Math.min(3, i + 1)]], fov = travel.pose?.fov ?? a + (b - a) * (travel.s - i);
     if (Math.abs(cam.fov - fov) > 0.001) { cam.fov = fov; cam.updateProjectionMatrix(); }
     cam.layers.enable(1);
     const lean = travel.s === 0 ? 1 : Math.max(0, 1 - travel.s * 4);
     cam.position.set(at.eye[0] - l.x * 0.6 * lean, at.eye[1], at.eye[2]);
     cam.rotation.set(Math.max(-1.4, Math.min(1.4, at.pitch + l.y)), at.yaw + l.x, 0, "YXZ");
+    if (travel.pose) { const p = travel.pose; cam.position.set(...p.eye); cam.rotation.set(p.pitch, p.yaw, 0, "YXZ"); }
     cam.updateMatrixWorld();
     if (!travel.still) air.uTime.value += Math.min(dt, 0.1);
-    const away = travel.s > 0.004 || travel.target > 0 || Math.abs(l.x) > (tall ? 0.15 : 0.2);
+    const away = !!travel.pose || travel.s > 0.004 || travel.target > 0 || Math.abs(l.x) > (tall ? 0.15 : 0.2);
     if (away !== l.away) { l.away = away; onAway(away); }
   });
   return null;

@@ -21,7 +21,13 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
+    --font-say: var(--say-latin), var(--say-bangla);
+    --font-tell: var(--tell-latin), var(--tell-bangla);
     @apply bg-mist font-sans text-[1.0625rem] leading-normal text-ink antialiased;
+  }
+  /* Today is dark to its edges, also where the page is pulled past its end */
+  body:has(main[data-hour]) {
+    background: #0b1119;
   }
   h1 {
     @apply font-title text-[1.875rem] leading-tight;

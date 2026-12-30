@@ -8,17 +8,16 @@ import { FIRES, GLOWS, GROWS, pieceShapes, shell, strake } from "./places";
 import { HULLS, PLAN, toWorld, type Part, type Shape } from "./plan";
 import { Kit, type V3 } from "./shapes";
 import { site } from "./site";
+import { tintOf } from "./objects";
 import type { Travel } from "./travel";
 import { PLACE_IDS, sizeOf, stageOf, wallsOf, type Entry, type PlaceId, type Town as Built } from "./town";
 
 /** `grows`: what plants and young trees are drawn with, some kinds of each. Without it they are left out. */
 export type Paint = { piece: Material; picked: Material; grows?: Record<"plant" | "sapling", { geometry: BufferGeometry; material: Material }[][]> };
 type One = { part: Part; tint: number };
-/** Every piece keeps its own shade for good, whatever is added or deleted around it. */
-const tintOf = (piece: number) => 0.82 + ((piece * 0.618) % 1) * 0.36;
 const kindOf = (o: One, kinds: number) => Math.floor(((o.tint - 0.82) / 0.36) * kinds * 0.999);
 
-function Pieces({ parts, geometry, material, leafy = false, shadow = true }: { parts: One[]; geometry: BufferGeometry; material: Material; leafy?: boolean; shadow?: boolean }) {
+export function Pieces({ parts, geometry, material, leafy = false, shadow = true }: { parts: One[]; geometry: BufferGeometry; material: Material; leafy?: boolean; shadow?: boolean }) {
   const ref = useRef<InstancedMesh>(null), room = Math.max(16, Math.ceil(parts.length / 64) * 64);
   const own = useMemo(() => { if (!leafy) return geometry; const g = geometry.clone(); g.setAttribute("aux", new InstancedBufferAttribute(new Float32Array(room * 4), 4)); return g; }, [geometry, leafy, room]);
   useEffect(() => () => { if (own !== geometry) own.dispose(); }, [own, geometry]);
@@ -37,7 +36,7 @@ function Pieces({ parts, geometry, material, leafy = false, shadow = true }: { p
   return <instancedMesh key={room} ref={ref} args={[own, material, room]} castShadow={shadow} receiveShadow />;
 }
 /** Leaves and stems of everything that grows. */
-const Growing = ({ parts, kinds }: { parts: One[]; kinds: { geometry: BufferGeometry; material: Material }[][] }) => kinds.map((layers, k) => { const own = parts.filter((o) => kindOf(o, kinds.length) === k); return own.length ? <group key={k}>{layers.map((l, i) => <Pieces key={i} parts={own} geometry={l.geometry} material={l.material} leafy />)}</group> : null; });
+export const Growing = ({ parts, kinds }: { parts: One[]; kinds: { geometry: BufferGeometry; material: Material }[][] }) => kinds.map((layers, k) => { const own = parts.filter((o) => kindOf(o, kinds.length) === k); return own.length ? <group key={k}>{layers.map((l, i) => <Pieces key={i} parts={own} geometry={l.geometry} material={l.material} leafy />)}</group> : null; });
 
 const SHOP = PLAN.workshop, shadeOf = (piece: number) => (piece * 0.618) % 1;
 /** The boats: planks bent to the hull, one for each entry. */

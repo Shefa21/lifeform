@@ -45,7 +45,7 @@ export function formatDate(date: string, style: "long" | "short" = "long"): stri
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** `saved`: an entry that was just added, so that the day can point to its new piece in the World. */
+/** `saved`: an entry that was just added, so that the day can show its new piece being set down. */
 export function dayPath(date: string, today: string, saved?: string): string {
   const query = new URLSearchParams({ ...(date === today ? {} : { d: date }), ...(saved ? { new: saved } : {}) }).toString();
   return query ? `/?${query}` : "/";
