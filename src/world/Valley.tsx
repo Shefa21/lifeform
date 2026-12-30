@@ -13,7 +13,7 @@ import { around, type Crowd, type Made, type Order } from "./make";
 import { dayIndex, groveAt, lifeOf, PEAKS, risen, shares, valleyLand, yearIndex } from "./nature";
 import { LIBRARY, LIFE, PLAN, TABLE, toLocal } from "./plan";
 import { daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
-import { bark, boulder, clay, dome, greyLand, greyWater, lake, land, masonry, panes, paper, slate, type Pictures, unfinished } from "./surfaces";
+import { bark, boulder, clay, dome, greyLand, grown, greyWater, lake, land, masonry, panes, paper, slate, type Pictures, unfinished } from "./surfaces";
 import { FAN, height, readGround, type Pixels } from "./terrain";
 import { hand } from "./indoors";
 import { monthsOf, stageOf, wallsOf, type PlaceId, type Town as Built } from "./town";
@@ -398,7 +398,11 @@ function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Q
 function Whole({ kit, shapes, made, q, look, town, travel, onReady, onSlow }: { kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const [away, setAway] = useState(false), grey = look === "grey", indoors = useIndoors(town);
   useMemo(() => setDawn(dawnOf(town.days.size)), [town]);
-  const material = useMemo(() => (grey ? greyLand() : land(kit.pictures, picture(made.contact, 2048, 1024, true), picture(made.life, LIFE.w, LIFE.d, false))), [kit, made, grey]);
+  const material = useMemo(() => (grey ? greyLand() : land(kit.pictures)), [kit, grey]);
+  useLayoutEffect(() => {
+    const contact = grown.uContact.value = picture(made.contact, 2048, 1024, true), life = grown.uGreen.value = picture(made.life, LIFE.w, LIFE.d, false);
+    return () => { contact.dispose(); life.dispose(); };
+  }, [made]);
   const sky = useMemo(() => dome(kit.pictures.sky), [kit]);
   useEffect(() => () => material.dispose(), [material]);
   return (

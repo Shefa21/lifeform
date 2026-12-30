@@ -6,8 +6,10 @@ import { CONTACT, LIFE } from "./plan";
 
 export type Pictures = Record<"rock" | "moss" | "soil" | "pebbles" | "wall" | "roof" | "bark" | "foliage" | "sky" | "ripples" | "noise" | "stonesColour" | "stonesNormal" | "landNormal" | "landCover", Texture>;
 
-/** `life`: how green the ground is around the lake. `v_grow`: how far each range of mountains has risen here. */
-export const land = (p: Pictures, contact: Texture, life: Texture) => solid(/* glsl */ `
+/** `grown`: soft shadows under things, and how green the ground is around the lake. They change with the entries while the material stays, because preparing it again freezes the page.
+ * `v_grow`: how far each range of mountains has risen here. */
+export const grown: Record<"uContact" | "uGreen", { value: Texture | null }> = { uContact: { value: null }, uGreen: { value: null } };
+export const land = (p: Pictures) => solid(/* glsl */ `
   float R = length(vW.xz), far = smoothstep(205., 330., R), y = vW.y;
   vec3 macro = texture2D(uNoise, vW.xz * .011).rgb, patchy = texture2D(uNoise, vW.xz * .12).rgb;
   vec3 cover = vec3(0.); vec2 lf = (vW.xz - uGreenAt.xy) / uGreenAt.zw;
@@ -63,7 +65,7 @@ export const land = (p: Pictures, contact: Texture, life: Texture) => solid(/* g
     col = mix(col, vec3(.74, .78, .86), sn); sunny = cover.b;
   }
   diffuseColor.rgb = col;`,
-  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: { value: contact }, uNear: { value: new Vector4(...CONTACT.near) }, uTable: { value: new Vector4(...CONTACT.table) }, uGreen: { value: life }, uGreenAt: { value: new Vector4(LIFE.x, LIFE.z, LIFE.w, LIFE.d) } }, {}, "attribute vec3 fan; attribute vec4 grow;");
+  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: grown.uContact, uNear: { value: new Vector4(...CONTACT.near) }, uTable: { value: new Vector4(...CONTACT.table) }, uGreen: grown.uGreen, uGreenAt: { value: new Vector4(LIFE.x, LIFE.z, LIFE.w, LIFE.d) } }, {}, "attribute vec3 fan; attribute vec4 grow;");
 
 /** Plain grey, for everything whose look is not approved yet. It still sits in the same light and mist. */
 /** For a building that is still rising: nothing above `top`, and the cut looks like the top of the wall. */
