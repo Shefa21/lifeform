@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { HOME, isClear, PLAN, SHADE, SHELF, TALL, toLocal, type V3 } from "@/world/plan";
+import { HOME, isClear, PLAN, SHADE, SHELF, toLocal, type V3 } from "@/world/plan";
+import { groveAt } from "@/world/nature";
 import { route } from "@/world/route";
 import { height, shoreDistance } from "@/world/terrain";
 import { build, PLACE_IDS, type Category, type Entry, type PlaceId } from "@/world/town";
 import { Travel } from "@/world/travel";
 
-const TRUNKS = [...SHADE, ...TALL.flat()];
+const TRUNKS = [...SHADE.map(([x, z]) => [x, z]), ...Array.from({ length: 366 }, (_, i) => [0, 1, 2, 3].map((y) => groveAt(i, y))).flat().map((g) => [g.x, g.z])];
 const home = { yaw: 0.05, pitch: 0.11 };
 const some = [0, 1, 2, 3, 7, 12, 25, 40, 63, 64, 100, 131, 200, 260, 299, 340, 420];
 const apart = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

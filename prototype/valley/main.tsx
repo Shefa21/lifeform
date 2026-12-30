@@ -9,14 +9,16 @@ import { towns } from "./sample";
 const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
 const tier = has<Tier>("high", "medium", "lowest", "low"), look = has<Look>("grey", "real") ?? "real";
 type Year = keyof typeof towns;
-const YEARS: [Year, string][] = [["empty", "Empty"], ["half", "Half a year"], ["full", "Full year"]];
+const YEARS: [Year, string][] = [["empty", "Before"], ["day1", "Day 1"], ["day7", "7"], ["day31", "31"], ["day180", "180"], ["day365", "365"], ["day730", "Year 2"]];
 
+const last = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10), ends = (d: string) => last(d.slice(0, 7)) === d;
 const expose = (travel: unknown) => { Object.assign(window, { travel }); };
 function Page() {
-  const [year, setYear] = useState<Year>(has<Year>("empty", "one", "half", "full", "all", "heavy") ?? "full"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState("");
+  const [year, setYear] = useState<Year>(words.find((w): w is Year => w in towns) ?? "empty"), [town, setTown] = useState(() => { const t = towns[year](), at = words.find((w) => w.startsWith("fog=")); return at ? { ...t, fog: +at.slice(4) } : t; }), [note, setNote] = useState("");
+  const say = (what: string) => { setNote(`In the app, this opens ${what}. These entries are made up.`); setTimeout(() => setNote(""), 5000); };
   return (
     <>
-      <World town={town} base="./world/" look={look} tier={tier} onEdit={() => { setNote("In the app, this opens the entry to edit. These entries are made up."); setTimeout(() => setNote(""), 5000); }} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
+      <World town={town} base="./world/" look={look} tier={tier} opens={(m) => (m === [...town.days.keys()].pop()?.slice(0, 7) && !ends([...town.days.keys()].pop()!) ? last(m) : null)} onEdit={() => say("the entry to edit")} onDay={() => say("that day in the log")} onMonth={() => say("that month's Wrapped")} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
       <div className="years" role="group" aria-label="How full the valley is">{YEARS.map(([id, name]) => <button key={id} aria-pressed={id === year} onClick={() => { setYear(id); setTown(towns[id]()); }}>{name}</button>)}</div>
       {note && <p className="note" role="status">{note}</p>}
     </>

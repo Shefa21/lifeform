@@ -51,7 +51,7 @@ const sunflower = (n: number, gap: number): [number, number] => [Math.cos(n * 2.
 /** The first `count` spots of a sunflower that are fit to use. The list never depends on entries, so spots never move. */
 function scattered(x: number, z: number, gap: number, ok: (x: number, z: number) => boolean) {
   const found: [number, number][] = []; let next = 0;
-  return (n: number) => { while (found.length <= n && next < 60000) { const [a, b] = sunflower(next++, gap); if (ok(x + a, z + b)) found.push([x + a, z + b]); } const lap = Math.floor(n / found.length), [a, b] = found[n % found.length]; return [a + lap * gap * 0.4, b + lap * gap * 0.4] as [number, number]; };
+  return (n: number) => { while (found.length <= n && next < 60000) { const [a, b] = sunflower(next++, gap); if (ok(x + a, z + b)) found.push([x + a, z + b]); } const lap = Math.floor(n / found.length), [a, b] = found[n % found.length], [c, d] = lap ? sunflower(lap, gap * 0.42) : [0, 0]; return [a + c, b + d] as [number, number]; };
 }
 
 // ---- Library ----
@@ -86,11 +86,13 @@ const STONES: V3[] = (() => {
 // ---- Seats: two long tables, then stools under the trees ----
 export const TABLE = { x: -6.4, z: -44.6, turn: 0.74, length: 8.4 };
 const tableY = height(TABLE.x, TABLE.z);
-const lampSpot = scattered(-8, -45, 0.92, (x, z) => Math.hypot(x - 1.5, z + 38) > 6.5 && Math.hypot(x + 10.6, z + 47.5) > 1 && Math.hypot(x + 17.5, z + 53) > 1 && shoreDistance(x, z) > -1.2 && Math.hypot(x + 8, z + 45) < 15);
-const stool = scattered(-15.5, -45, 1.05, (x, z) => shoreDistance(x, z) > 1.5 && Math.hypot(x - TABLE.x, z - TABLE.z) > 6 && Math.hypot(x + 10.6, z + 47.5) > 1.3 && Math.hypot(x + 17.5, z + 53) > 1.3 && Math.hypot(x + 12.8, z + 41.5) > 1.6 && Math.hypot(x + 14.4, z + 46.5) > 1.6 && Math.hypot(x + 27, z + 46) > 9 && Math.hypot(x + 24, z + 38) > 6);
-const lantern = scattered(9, -37, 1.6, (x, z) => shoreDistance(x, z) < -2.6 && Math.hypot(x - 2, z + 13) > 6);
+const lampSpot = scattered(-8, -45, 0.92, (x, z) => Math.hypot(x + 6.5, z + 38.4) > 4.6 && Math.hypot(x - 1.5, z + 38) > 6.5 && Math.hypot(x + 10.6, z + 47.5) > 1 && Math.hypot(x + 17.5, z + 53) > 1 && shoreDistance(x, z) > -1.2 && Math.hypot(x + 8, z + 45) < 15);
+/** How far the line from the table to (x, z) passes from the large tree beside it. */
+const pastTree = (x: number, z: number) => { const dx = x + 4.6, dz = z + 43.4, t = Math.min(1, Math.max(0, (dx * -6 + dz * -4.1) / (dx * dx + dz * dz))); return Math.hypot(-6 - dx * t, -4.1 - dz * t); };
+const stool = scattered(-15.5, -45, 1.05, (x, z) => pastTree(x, z) > 1.9 && z < -41.5 && Math.hypot(x + 13, z + 50) < 7.5 && shoreDistance(x, z) > 1.5 && Math.hypot(x - TABLE.x, z - TABLE.z) > 6 && Math.hypot(x + 10.6, z + 47.5) > 1.3 && Math.hypot(x + 17.5, z + 53) > 1.3 && Math.hypot(x + 12.8, z + 41.5) > 1.6 && Math.hypot(x + 14.4, z + 46.5) > 1.6 && Math.hypot(x + 27, z + 46) > 9 && Math.hypot(x + 24, z + 38) > 6);
+const lantern = scattered(9, -37, 1.6, (x, z) => x > -0.5 && shoreDistance(x, z) < -2.6 && Math.hypot(x - 2, z + 13) > 6);
 const mooring = scattered(27, -84, 1.95, (x, z) => shoreDistance(x, z) < -3 && z < -34 && z > -103 && x > 13 + (z + 103) * 0.12);
-const tree = scattered(60, -98.5, 2.7, (x, z) => shoreDistance(x, z) > 2 && height(x, z) < 4 && Math.hypot(x - 52, z + 112) > 5 && x > 50 && Math.hypot(x, z) < 160);
+const tree = scattered(60, -98.5, 2.7, (x, z) => shoreDistance(x, z) > 5.5 && height(x, z) < 4 && Math.hypot(x - 52, z + 112) > 5 && x > 50 && Math.hypot(x - 62, z + 98) < 23);
 
 const standing = (x: number, z: number, y = ground(x, z)): V3 => [x, y, z];
 function place(at: V3, turn: number, p: Omit<Place, "at" | "turn">): Place { return { at, turn, ...p }; }
@@ -158,7 +160,8 @@ export const PLAN: Record<PlaceId, Place> = {
       if (t < 2) { const k = n % seats, side = k % 2 ? 1 : -1; seat = toWorld(at, TABLE.turn, [-3.7 + Math.floor(k / 2) * 0.74, 0, side * (0.82 + chance(n, 2) * 0.24)]); turn = TABLE.turn + (side > 0 ? 0 : Math.PI) + (chance(n, 3) - 0.5) * 0.7; seat[1] = t ? ground(seat[0], seat[2]) : tableY; }
       else { const [x, z] = stool(n - seats * 2); seat = standing(x, z); turn = chance(n, 3) * 6.3; }
       parts.push({ shape: "chair", p: seat, s: [1, lerp(0.86, 1.12, size), 1], turn });
-      return { focus: [seat[0], seat[1] + 0.6, seat[2]], eye: [lerp(seat[0], 1.6, 0.24) + 0.2, seat[1] + 1.55, lerp(seat[2], -36.6, 0.24) + 0.4], parts };
+      // The first tree stands on the cape in between, so the way to the far seats goes round behind it, over the table
+      return { via: seat[0] < -4.4 ? [[0.6, tableY + 2.3, -41.4], [-4.6, tableY + 2.5, -43.4]] : undefined, focus: [seat[0], seat[1] + 0.6, seat[2]], eye: [lerp(seat[0], 1.6, 0.24) + 0.2, seat[1] + 1.55, lerp(seat[2], -36.6, 0.24) + 0.4], parts };
     },
   }),
   house: place(house.at, house.turn, {
@@ -214,7 +217,7 @@ export const PLAN: Record<PlaceId, Place> = {
     spot: (n, size) => { const [x, z] = lantern(n), b = lerp(0.2, 0.46, size); return { focus: [x, b, z], eye: [x - 0.5, 0.85 + b, z + 2.1], parts: [{ shape: "lantern", p: [x, 0.03 + b * 0.62, z], s: [b, b * 1.25, b], turn: chance(n, 1) * 6.3 }] }; },
   }),
   orchard: place(standing(60, -98.5), 0, {
-    tap: [60, 3, -99], reach: 6, clear: [[60, -98.5, 14]],
+    tap: [60, 3, -99], reach: 6, clear: [[62, -98, 26]],
     pose: { eye: [47, 4.4, -84], look: [60, 2, -99] }, via: [[17, 4, -50]], walls: [],
     spot: (n, size) => { const [x, z] = tree(n), y = ground(x, z), tall = lerp(1.3, 3.9, size); return { focus: [x, y + tall * 0.65, z], eye: [x - 2.6, y + tall * 0.6 + 0.8, z + tall * 0.6 + 2.6], parts: [{ shape: "sapling", p: [x, y, z], s: [tall, tall, tall], turn: chance(n, 1) * 6.3 }] }; },
   }),
@@ -231,10 +234,19 @@ export const PLAN: Record<PlaceId, Place> = {
   }),
 };
 
-/** The large trees, planted by hand: x, z, height, turn, width. The first two shade the friends' table. */
+/** The two trees the lamps hang from. They belong to the friends' table and come with it: x, z, height, turn, width. */
 export const SHADE: Tree[] = [[-10.6, -47.5, 17, 0.6, 1.08], [-17.5, -53, 12.5, 2.4, 1.05]];
-export const TALL: Tree[][] = [[[-22, -66, 25, 1, 0.95], [38, -146, 27, 4, 1]], [[-28, -78, 19, 2, 1.1], [48, -141, 21, 1, 1.2], [33, -156, 23, 3, 1]], [[-22.5, -57.5, 12, 5, 1.25], [1.5, -150, 15, 2, 1.2], [84, -118, 14, 2, 1.3]]];
 type Tree = [x: number, z: number, tall: number, turn: number, wide: number];
 
 /** Trees keep out of every planned place from the start. */
 export const isClear = (x: number, z: number) => Object.values(PLAN).some((p) => p.clear.some(([a, b, q]) => (x - a) * (x - a) + (z - b) * (z - b) < q * q));
+
+/** What must stay open: the view of each place from the shore, and the way the camera flies to it, as points on the ground. */
+/** The walking path as a line on the ground. */
+export const PATH_LINE = PATH;
+export const PLACE_ROUTES = Object.values(PLAN).map((p) => ({ tap: p.tap, pose: p.pose, way: [[HOME[0], HOME[2]], ...p.via.map((v) => [v[0], v[2]]), [p.pose.eye[0], p.pose.eye[2]]] }));
+
+/** Contact shadows are drawn into one picture: left half for the near shore, right half for the bank by the table. x, z, width, depth. */
+export const CONTACT = { near: [-8, -16, 16, 16], table: [-24, -64, 32, 32] } as const;
+/** The part of the ground whose green is mapped, one point for each metre. */
+export const LIFE = { x: -128, z: -240, w: 256, d: 256 };

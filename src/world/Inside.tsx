@@ -151,7 +151,7 @@ export default function Inside({ travel, books, wall }: { travel: Travel; books:
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => travel.watch(redraw), [travel]);
   const made = useMemo(() => ({ ...room(), ...{ lining: hallLining() }, floor: new PlaneGeometry(23.2, 9.7).rotateX(-Math.PI / 2) }), []);
-  const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;") }), [wall]);
+  const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(hand.uTop), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;", { uTop: hand.uTop }) }), [wall]);
   useEffect(() => () => { [made.wood, made.glow, made.brass, made.leaf, made.lining.walls, made.lining.wood, made.floor].forEach((g) => g.dispose()); }, [made]);
   const chosen = travel.place === "library" && travel.entry && travel.entry.piece !== null ? travel.entry : null;
   return (

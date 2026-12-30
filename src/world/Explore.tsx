@@ -3,17 +3,18 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
 import { air } from "./air";
+import { groveOf } from "./nature";
 import { PLAN } from "./plan";
-import { PLACE_IDS, sizeOf, type Entry, type PlaceId } from "./town";
-import type { Travel } from "./travel";
+import { PLACE_IDS, sizeOf, type Entry, type Town } from "./town";
+import type { Aim, Travel } from "./travel";
 
 const v = new Vector3();
 const pointer = (el: HTMLElement, kind: string) => { el.style.cursor = kind; };
 const ZOOMS = { tall: [56, 70, 68, 60], wide: [42, 44, 50, 42] };
 // How far you can look around at each stop: sideways and up or down
-const REACH: Record<string, [number, number]> = { valley: [0.62, 0.16], place: [0.8, 0.35], inside: [1.25, 0.5], piece: [0.3, 0.25] };
+const REACH: Record<string, [number, number]> = { valley: [0.62, 0.16], place: [0.8, 0.35], inside: [1.25, 0.5], piece: [0.3, 0.25], day: [0.7, 0.3], month: [0.6, 0.2] };
 
-export default function Explore({ travel, onAway }: { travel: Travel; onAway: (away: boolean) => void }) {
+export default function Explore({ town, travel, onAway }: { town: Town; travel: Travel; onAway: (away: boolean) => void }) {
   const { gl, size, invalidate, camera } = useThree();
   const look = useRef({ x: 0, y: 0, tx: 0, ty: 0, away: false });
 
@@ -28,7 +29,8 @@ export default function Explore({ travel, onAway }: { travel: Travel; onAway: (a
       v.applyMatrix4(camera.projectionMatrix);
       return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height, metre: size.height / (2 * depth * Math.tan(((camera as PerspectiveCamera).fov * Math.PI) / 360)), depth };
     };
-    type Hit = { place: PlaceId; entry?: Entry };
+    type Hit = { to: Aim; entry?: Entry };
+    const trees = [...town.days.keys()].map((date) => ({ date, g: groveOf(date) }));
     /** What is under the finger. Small things have a large area: at least 26 pixels around them, 18 for a mouse. */
     const under = (x: number, y: number, touch: boolean, wide = 1): Hit | null => {
       const least = (touch ? 26 : 18) * wide, { place, stop } = travel;
@@ -38,7 +40,7 @@ export default function Explore({ travel, onAway }: { travel: Travel; onAway: (a
           const s = screen(PLAN[place].spot(e.piece!, sizeOf(e.minutes)).focus);
           if (!s || s.depth > 60) continue;
           const d = Math.hypot(s.x - x, s.y - y);
-          if (d < Math.max(least, s.metre * 0.12) && d + s.depth * 0.6 < close) { close = d + s.depth * 0.6; best = { place, entry: e }; }
+          if (d < Math.max(least, s.metre * 0.12) && d + s.depth * 0.6 < close) { close = d + s.depth * 0.6; best = { to: place, entry: e }; }
         }
         if (best || stop !== "place") return best;
       }
@@ -47,19 +49,34 @@ export default function Explore({ travel, onAway }: { travel: Travel; onAway: (a
         const p = PLAN[id], s = screen(p.tap);
         if (!s) continue;
         const d = Math.hypot(s.x - x, s.y - y) / Math.max(least * 1.3, s.metre * p.reach);
-        if (d < Math.min(wide, close)) { close = d; best = { place: id }; }
+        if (d < Math.min(wide, close)) { close = d; best = { to: id }; }
       }
-      return best;
+      // Trees: the nearest one of those under the finger
+      const small = (touch ? 20 : 11) * Math.min(wide, 3);
+      for (const { date, g } of trees) {
+        const s = screen([g.x, g.y + g.tall * 0.5, g.z]);
+        if (!s) continue;
+        const d = Math.hypot((s.x - x) / Math.max(small, s.metre * g.tall * (g.kind === "leaf" ? 0.42 : 0.24)), (s.y - y) / Math.max(small, s.metre * g.tall * 0.55));
+        if (d < Math.min(1, close)) { close = d; best = { to: { kind: "day", date } }; }
+      }
+      if (best) return best;
+      // Mountains, also when the finger is just beside the edge of one
+      for (const [a, b] of [[0, 0], [0, 14], [16, 8], [-16, 8], [0, 34]]) {
+        v.set(((x + a) / size.width) * 2 - 1, 1 - ((y + b) / size.height) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+        const month = travel.mountain?.(camera.position.toArray(), v.toArray());
+        if (month) return { to: { kind: "month", date: month } };
+      }
+      return null;
     };
     const tap = (x: number, y: number, touch: boolean) => {
       const hit = under(x, y, touch);
       if (!hit) return;
       if (hit.entry) travel.open(hit.entry);
-      else if (hit.place === travel.place && travel.stop === "place") travel.enter();
-      else travel.go(hit.place);
+      else if (hit.to === travel.place && travel.stop === "place") travel.enter();
+      else travel.go(hit.to);
     };
     const zoom = (by: number, x: number, y: number) => {
-      const toward = by > 0 && !travel.place ? under(x, y, true, 9)?.place : undefined;
+      const toward = by > 0 && !travel.place && !travel.look ? under(x, y, true, 9)?.to : undefined;
       if (by > 0 && travel.place && !travel.entry && travel.target >= travel.last - 0.01) {
         if (travel.s < travel.last - 0.2) return; // arrive first, then choose
         const hit = under(x, y, true, 5); if (hit?.entry) travel.open(hit.entry); return; }
@@ -115,10 +132,10 @@ export default function Explore({ travel, onAway }: { travel: Travel; onAway: (a
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("gesturestart", stopTouch); addEventListener("keydown", press);
     travel.setHome({ yaw: tall ? 0.012 : 0.05, pitch: tall ? 0.098 : 0.112 });
     return () => { clearTimeout(resting); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("wheel", wheel); el.removeEventListener("gesturestart", stopTouch); removeEventListener("keydown", press); };
-  }, [gl, size, invalidate, camera, travel]);
+  }, [gl, size, invalidate, camera, travel, town]);
 
   // Looking around starts afresh at every stop
-  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop + travel.place + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; } }); }, [travel]);
+  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop + travel.place + travel.look?.date + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; } }); }, [travel]);
 
   useFrame((state, dt) => {
     const cam = state.camera as PerspectiveCamera, tall = size.width < size.height, l = look.current, ease = travel.still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8), at = travel.step(dt);

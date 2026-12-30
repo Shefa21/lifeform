@@ -34,7 +34,10 @@ export type Category = { id: string; name: string; place: PlaceId | null; kind: 
 /** `piece` is given once, when the entry first arrives at a place, and is never handed to another entry. */
 export type Entry = { id: string; date: string; text: string; minutes: number | null; categoryId: string; goal: string | null; piece: number | null };
 export type Built = { reach: number; pieces: Entry[] };
-export type Town = { places: Partial<Record<PlaceId, Built>>; fog: number };
+/** `days`: every date with an entry, oldest first. Each grows a grove, and each month among them raises a mountain. */
+export type Town = { places: Partial<Record<PlaceId, Built>>; fog: number; days: Map<string, Entry[]> };
+/** How many days of each month ("2027-01") have an entry. */
+export function monthsOf(days: Iterable<string>) { const out = new Map<string, number>(); for (const d of days) out.set(d.slice(0, 7), (out.get(d.slice(0, 7)) ?? 0) + 1); return out; }
 
 /** 0 to 1. No minutes is the smallest piece, and three hours or more is the largest. */
 export const sizeOf = (minutes: number | null) => (minutes === null ? 0 : Math.min(1, 0.12 + 0.88 * Math.sqrt(Math.max(0, minutes) / 180)));
@@ -56,7 +59,8 @@ export function fogOf(months: LessMonth[], today: string) {
 
 /** `reach`: how many spots each place has ever given out. It decides how large the building is, so deleting an entry never shrinks it. */
 export function build(entries: Entry[], categories: Category[], reach: Partial<Record<PlaceId, number>>, fog: number): Town {
-  const places: Town["places"] = {}, placeOf = new Map(categories.map((c) => [c.id, c.place]));
+  const places: Town["places"] = {}, days: Town["days"] = new Map(), placeOf = new Map(categories.map((c) => [c.id, c.place]));
+  for (const e of [...entries].sort((a, b) => a.date.localeCompare(b.date))) days.set(e.date, [...(days.get(e.date) ?? []), e]);
   for (const e of entries) {
     const id = placeOf.get(e.categoryId);
     if (!id || e.piece === null) continue;
@@ -65,8 +69,16 @@ export function build(entries: Entry[], categories: Category[], reach: Partial<R
     p.reach = Math.max(p.reach, e.piece + 1);
   }
   for (const p of Object.values(places)) p.pieces.sort((a, b) => a.piece! - b.piece!);
-  return { places, fog };
+  return { places, fog, days };
 }
+
+type Data = { entries: Entry[]; categories: Category[]; reach: Partial<Record<PlaceId, number>>; fog: LessMonth[] };
+export const townOf = (w: Data, today: string): Town => build(w.entries, w.categories, w.reach, fogOf(w.fog, today));
+
+// Metres above the floor: how high the walls stand with the first entry, how high the finished roof is, and how many entries that takes
+const RISING: Partial<Record<PlaceId, [from: number, to: number, entries: number]>> = { library: [1.7, 19.6, 30], reading: [1.5, 6.6, 12], workshop: [0.9, 5.4, 12], house: [2.5, 11.2, 16], cinema: [2.4, 5.4, 6] };
+/** A building begins as a floor and low walls, and rises a little with every entry. Null once it is finished, or if it has no walls. */
+export function wallsOf(id: PlaceId, reach: number) { const r = RISING[id]; return !r || reach >= r[2] ? null : r[0] + (r[1] - r[0]) * ((reach - 1) / (r[2] - 1)); }
 
 /** Which size a building has grown to. */
 export const stageOf = (id: PlaceId, reach: number) => (id === "library" ? [1, 90, 220, 380] : id === "table" ? [1, 23] : [1]).filter((from) => reach >= from).length;

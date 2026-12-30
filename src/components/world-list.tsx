@@ -2,10 +2,12 @@ import Link from "next/link";
 import { formatDate } from "@/lib/dates";
 import { formatMinutes } from "@/lib/minutes";
 import type { WorldData } from "@/lib/world";
-import { PLACE_IDS, PLACES, type Town } from "@/world/town";
+import { isOpen, parsePeriod } from "@/lib/periods";
+import { monthsOf, PLACE_IDS, PLACES, townOf } from "@/world/town";
 
 /** The same places and pieces as the valley, in words. */
-export function WorldList({ town, fog }: { town: Town; fog: WorldData["fog"] }) {
+export function WorldList({ data, today }: { data: WorldData; today: string }) {
+  const town = townOf(data, today), { fog } = data, months = [...monthsOf(town.days.keys()).keys()].reverse(), nameOf = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const built = PLACE_IDS.filter((id) => town.places[id]);
   const heavy = fog.filter((f) => f.minutes > 0 || f.withoutMinutes > 0);
   return (
@@ -15,7 +17,7 @@ export function WorldList({ town, fog }: { town: Town; fog: WorldData["fog"] }) 
         <Link href="/world" className="button-quiet">Open the valley</Link>
       </div>
       <h1 className="mt-1">World</h1>
-      {built.length === 0 ? <p className="mt-3">Nothing is built here yet. Your first entry begins it.</p> : null}
+      {built.length === 0 ? <p className="mt-3">{months.length ? "No buildings yet." : "Bare ground and still water. Your first entry plants the first tree."}</p> : null}
       <div className="mt-5 divide-y divide-lichen border-y border-lichen empty:hidden">
         {built.map((id) => {
           const pieces = [...town.places[id]!.pieces].sort((a, b) => b.date.localeCompare(a.date) || b.piece! - a.piece!);
@@ -34,6 +36,24 @@ export function WorldList({ town, fog }: { town: Town; fog: WorldData["fog"] }) 
                     </Link>
                   </li>
                 ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+      {months.length ? <h2 className="mt-8 font-semibold">Mountains and trees</h2> : null}
+      <div className="mt-3 divide-y divide-lichen border-y border-lichen empty:hidden">
+        {months.map((m) => {
+          const days = [...town.days.keys()].filter((d) => d.startsWith(m)).reverse();
+          return (
+            <details key={m}>
+              <summary className="flex min-h-13 items-center justify-between gap-4 hover:bg-lichen/50">
+                <span className="font-semibold">{nameOf(m)}</span>
+                <span className="hint">{days.length} {days.length === 1 ? "tree" : "trees"}</span>
+              </summary>
+              {isOpen(parsePeriod(m)!, today) ? <Link href={`/wrapped/${m}`} className="button-quiet">Open {nameOf(m).split(" ")[0]}’s Wrapped</Link> : null}
+              <ul className="pb-3">
+                {days.map((d) => <li key={d}><Link href={d === today ? "/" : `/?d=${d}`} prefetch={false} className="block py-2.5 hover:bg-lichen/50">{formatDate(d)}</Link></li>)}
               </ul>
             </details>
           );

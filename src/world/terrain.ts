@@ -1,7 +1,5 @@
 // The valley as a height function, in real metres. The viewer stands at 0,0 and looks toward -Z.
 // Water level is y = 0. Nothing here depends on entries.
-import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
-
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -14,7 +12,7 @@ export function rng(seed: number) {
 }
 
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
@@ -120,11 +118,11 @@ export function height(x: number, z: number) {
   // The spit under the library is built up and level
   // Level only where the hall stands. Towards the water it falls away unevenly, like any bank
   bank += (3.1 + (noise2(x * 0.13 + 60, z * 0.13) - 0.5) * 2.6 * smooth(13, 24, Math.hypot(x - 15, z + 128)) - bank) * smooth(33, 17, Math.hypot((x - 15) * 0.82, z + 128)) * smooth(1, 15, d + noise2(x * 0.3, z * 0.3) * 3);
-  // A wooded bluff on the right shore: the steps climb it, and the house has a shelf cut into its foot
+  // A low slope on the right shore: the steps climb it, and the house has a shelf cut into its foot
   const hill = Math.hypot(x - 72, z + 138);
   if (hill < 44) {
-    bank += Math.pow(smooth(44, 4, hill), 1.15) * 20 * (0.8 + 0.4 * noise2(x * 0.09 + 3, z * 0.09)) + (noise2(x * 0.24, z * 0.24 + 7) - 0.5) * 2.4 * smooth(42, 24, hill) * smooth(3, 10, hill);
-    bank += (6.6 - bank) * smooth(19, 8, Math.hypot(x - 57.5, z + 123.5));
+    bank += Math.pow(smooth(44, 4, hill), 1.15) * 10 * (0.8 + 0.4 * noise2(x * 0.09 + 3, z * 0.09)) + (noise2(x * 0.24, z * 0.24 + 7) - 0.5) * 1.5 * smooth(42, 24, hill) * smooth(3, 10, hill);
+    bank += (4.6 - bank) * smooth(19, 8, Math.hypot(x - 57.5, z + 123.5));
   }
 
   // Warp first, so ridges wander
@@ -149,7 +147,7 @@ export type Pixels = { width: number; height: number; data: Uint8ClampedArray };
 export type Ground = { at: (x: number, z: number) => number; slope: (x: number, z: number) => number; cover: (x: number, z: number, channel: 0 | 1 | 2) => number; heights: Float32Array };
 
 // Past the edge of the carved fan the mountains repeat in mirror, so there is a valley wherever you look
-const mirror = (t: number) => (Math.abs(t) > FAN.half ? Math.sign(t) * (2 * FAN.half - Math.abs(t)) : t);
+export const mirror = (t: number) => (Math.abs(t) > FAN.half ? Math.sign(t) * (2 * FAN.half - Math.abs(t)) : t);
 const across = (x: number, z: number) => clamp((mirror(Math.atan2(x, -z)) / FAN.half + 1) / 2);
 const along = (r: number) => Math.pow(clamp((r - FAN.near) / (FAN.far - FAN.near)), 1 / FAN.bend);
 
@@ -165,57 +163,4 @@ export function readGround(h: Pixels, c: Pixels): Ground {
   const slope = (x: number, z: number) => { const e = Math.hypot(x, z) < FAN.near ? 2 : 8, y = at(x, z); return Math.hypot(at(x + e, z) - y, at(x, z + e) - y) / e; };
   const cover = (x: number, z: number, channel: 0 | 1 | 2) => c.data[(Math.round(along(Math.hypot(x, z)) * (c.height - 1)) * c.width + Math.round(clamp(across(x, z)) * (c.width - 1))) * 4 + channel] / 255;
   return { at, slope, cover, heights };
-}
-
-// A round mesh: tight triangles at your feet, wide ones on the peaks. Behind you the carved mountains are repeated in mirror.
-// `home` holds only the triangles the first view can show. `wedges` are the whole land in slices, so that while
-// travelling only the slices in view are drawn.
-export function landGeometry(ground: Ground, halfAngle: number, step: number) {
-  const radii: number[] = [], rowOf: number[] = [], back = 80, columns = FAN.columns - 1 + back * 2, turn = (Math.PI - FAN.half) / back;
-  for (let i = 0; i < 104; i++) radii.push(0.4 * Math.pow(56 / 0.4, i / 104));
-  for (let r = 56; r < FAN.near; r += 1.5 + r * 0.004) radii.push(r);
-  rowOf.push(...radii.map(() => -1));
-  for (let j = 0; j < FAN.rows; j += step) { radii.push(FAN.near + (FAN.far - FAN.near) * Math.pow(j / (FAN.rows - 1), FAN.bend)); rowOf.push(j); }
-  const w = columns + 1, n = w * radii.length, pos = new Float32Array(n * 3), fan = new Float32Array(n * 3), rise = new Float32Array(n), angles: number[] = [], us: number[] = [];
-  for (let c = 0; c < w; c++) {
-    const k = c - back, out = k < 0 ? -k : Math.max(0, k - FAN.columns + 1), side = k < 0 ? -1 : 1;
-    angles.push(out ? side * (FAN.half + out * turn) : (k / (FAN.columns - 1)) * 2 * FAN.half - FAN.half);
-    us.push(clamp((mirror(angles[c]) / FAN.half + 1) / 2));
-  }
-  let p = 0;
-  radii.forEach((r, i) => {
-    // Up close the columns are only centimetres apart, so not each of them needs its own height
-    const skip = rowOf[i] >= 0 ? 1 : r < 40 ? 4 : r < 110 ? 2 : 1, row: number[] = [];
-    if (skip > 1) for (let c = 0; c < w + skip; c += skip) { const t = angles[Math.min(c, w - 1)]; row.push(height(Math.sin(t) * r, -Math.cos(t) * r)); }
-    for (let c = 0; c < w; c++, p++) {
-      const t = angles[c], u = us[c], x = Math.sin(t) * r, z = -Math.cos(t) * r, mirrored = Math.abs(t) > FAN.half + 1e-6;
-      const y = skip > 1 ? lerp(row[(c / skip) | 0], row[((c / skip) | 0) + 1], (c % skip) / skip) : rowOf[i] < 0 ? height(x, z) : mirrored ? lerp(Math.max(2, ground.heights[rowOf[i] * FAN.columns + Math.round(u * (FAN.columns - 1))]), 30, smooth(2.5, 3, Math.abs(t))) : ground.heights[rowOf[i] * FAN.columns + c - back];
-      pos.set([x, y, z], p * 3); fan.set([u, rowOf[i] < 0 ? 0 : rowOf[i] / (FAN.rows - 1), mirrored ? 1 : 0], p * 3); rise[p] = (y - 1.55) / r;
-    }
-  });
-  const slices = 14, wedges: number[][] = Array.from({ length: slices * 2 }, () => []), home: number[] = [], top = new Float32Array(w).fill(-9);
-  for (let i = 0; i < radii.length - 1; i++) {
-    for (let c = 0; c < columns; c++) {
-      const a = i * w + c, b = a + 1, e = a + w, f = e + 1;
-      wedges[Math.min(slices - 1, Math.floor((c / columns) * slices)) + (radii[i] < FAN.near ? 0 : slices)].push(a, b, e, b, f, e);
-      if (Math.abs(angles[c]) > (radii[i] < 14 ? 1.7 : halfAngle) || (radii[i] > 150 && Math.max(rise[a], rise[b], rise[e], rise[f]) < Math.min(top[c], top[c + 1]) - 0.012)) continue;
-      home.push(a, b, e, b, f, e);
-    }
-    for (let c = 0; c < w; c++) top[c] = Math.max(top[c], rise[i * w + c]);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(pos, 3));
-  g.setAttribute("fan", new BufferAttribute(fan, 3));
-  g.setIndex(wedges.flat());
-  g.computeVertexNormals();
-  g.setIndex(new BufferAttribute(new Uint32Array(home), 1));
-  const pieces = wedges.map((list) => {
-    const s = new BufferGeometry(), box = new Box3(), v = new Vector3();
-    for (const [name, a] of Object.entries(g.attributes)) s.setAttribute(name, a);
-    s.setIndex(new BufferAttribute(new Uint32Array(list), 1));
-    for (let i = 0; i < list.length; i += 3) box.expandByPoint(v.fromArray(pos, list[i] * 3));
-    s.boundingSphere = box.getBoundingSphere(new Sphere());
-    return s;
-  });
-  return { home: g, wedges: pieces };
 }

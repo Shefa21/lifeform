@@ -116,6 +116,7 @@ begin
 end $$;
 
 -- Everything the valley draws, in one snapshot. `today` is the user's own date.
+-- `entries`: every entry, because each day with one grows a tree. `piece` is empty when its category has no place.
 -- `fog`: this month's minutes in each "less" category, and how many of its entries have no minutes. Days without entries add nothing.
 create function public.world_data(today date) returns jsonb
 language sql stable security invoker set search_path = '' as $$
@@ -124,7 +125,7 @@ language sql stable security invoker set search_path = '' as $$
                          'categoryId', a.category_id, 'goal', g.name, 'piece', p.piece) order by p.place, p.piece), '[]'::jsonb)
                 from public.activities a
                 join public.categories c on c.id = a.category_id and c.user_id = a.user_id
-                join public.world_pieces p on p.activity_id = a.id and p.place = c.place
+                left join public.world_pieces p on p.activity_id = a.id and p.place = c.place
                 left join public.goals g on g.id = a.goal_id and g.user_id = a.user_id
                 where a.user_id = (select auth.uid())),
     'categories', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'place', c.place, 'kind', c.kind,

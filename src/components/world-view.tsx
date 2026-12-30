@@ -3,8 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, type ReactNode } from "react";
-import type { Town } from "@/world/town";
+import { Component, useMemo, type ReactNode } from "react";
+import { isOpen, parsePeriod } from "@/lib/periods";
+import type { WorldData } from "@/lib/world";
+import { townOf } from "@/world/town";
 import css from "@/world/world.module.css";
 
 // The 3D code and pictures are fetched here and nowhere else.
@@ -27,14 +29,17 @@ class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export function WorldView({ town }: { town: Town }) {
-  const router = useRouter();
+export function WorldView({ data, today }: { data: WorldData; today: string }) {
+  const router = useRouter(), town = useMemo(() => townOf(data, today), [data, today]);
   return (
     <Fallback>
       <div className="fixed inset-0">
         <World
           town={town}
           onEdit={(e) => router.push(`/activities/${e.id}`)}
+          onDay={(date) => router.push(date === today ? "/" : `/?d=${date}`)}
+          onMonth={(month) => router.push(`/wrapped/${month}`)}
+          opens={(month) => { const p = parsePeriod(month)!; return isOpen(p, today) ? null : p.end; }}
           home={
             <>
               <Link href="/" className={css.button}>‹ Today</Link>

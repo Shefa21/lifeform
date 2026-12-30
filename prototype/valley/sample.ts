@@ -33,12 +33,17 @@ export function sample(from: string, to: string, times = 1) {
   const social = entries.filter((e) => e.categoryId === categories.find((c) => c.kind === "less")!.id && e.date.slice(0, 7) === to.slice(0, 7));
   return build(entries, categories, reach, fogOf([{ minutes: social.reduce((n, e) => n + (e.minutes ?? 0), 0), withoutMinutes: social.filter((e) => e.minutes === null).length, weeklyTarget: 210 }], to));
 }
+// Little fog here, so that the land can be judged
+const after = (n: number) => () => ({ ...sample("2027-01-01", new Date(Date.UTC(2027, 0, n)).toISOString().slice(0, 10)), fog: 0.06 });
 export const towns = {
+  day1: after(1), day7: after(7), day31: after(31), day180: after(180), day365: after(365), day545: after(545), day730: after(730),
   empty: () => build([], categories, {}, 0),
   one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, 0); },
   half: () => sample("2027-01-01", "2027-06-30"),
   full: () => sample("2027-01-01", "2027-12-31"),
   // Every place, for the small pictures people choose from
-  all: () => { const t = sample("2027-01-01", "2027-12-31"), pieces = (id: string, n: number) => Array.from({ length: n }, (_, i): Entry => ({ id: id + i, date: "2027-05-01", text: "Made up", minutes: 20 + ((i * 37) % 160), categoryId: id, goal: null, piece: i })); return { places: { ...t.places, orchard: { reach: 26, pieces: pieces("orchard", 26) }, boats: { reach: 16, pieces: pieces("boats", 16) }, tower: { reach: 90, pieces: pieces("tower", 90) } }, fog: 0 }; },
+  all: () => { const t = sample("2027-01-01", "2027-12-31"), pieces = (id: string, n: number) => Array.from({ length: n }, (_, i): Entry => ({ id: id + i, date: "2027-05-01", text: "Made up", minutes: 20 + ((i * 37) % 160), categoryId: id, goal: null, piece: i })); return { ...t, places: { ...t.places, orchard: { reach: 26, pieces: pieces("orchard", 26) }, boats: { reach: 16, pieces: pieces("boats", 16) }, tower: { reach: 90, pieces: pieces("tower", 90) } }, fog: 0 }; },
+  // A real person's year: about two days in three
+  gaps: () => { const t = sample("2027-01-01", "2027-12-31"), kept = [...t.days].filter(([, l], i) => (i * 7 + l.length * 3) % 9 < 6).flatMap(([, l]) => l); return build(kept, categories, {}, 0); },
   heavy: () => sample("2027-01-01", "2027-12-31", 2.6),
 };

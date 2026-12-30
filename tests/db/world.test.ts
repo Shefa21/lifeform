@@ -22,7 +22,14 @@ describe("where things stand", () => {
     expect(w.entries).toEqual([]);
     expect(w.reach).toEqual({});
     expect(Object.fromEntries(w.categories.map((c) => [c.name, { place: c.place, kind: c.kind }]))).toEqual(STARTING);
-    expect(build(w.entries, w.categories, w.reach, 0)).toEqual({ places: {}, fog: 0 });
+    expect(build(w.entries, w.categories, w.reach, 0)).toEqual({ places: {}, fog: 0, days: new Map() });
+  });
+  it("an entry without a place still counts as a day, so its tree can grow", async () => {
+    const v = await createUser();
+    await add(v, "Social media", "Scrolled", { local_date: "2027-01-07" });
+    const w = await world(v), town = build(w.entries, w.categories, w.reach, 0);
+    expect(w.entries.map((e) => [e.date, e.piece])).toEqual([["2027-01-07", null]]);
+    expect([[...town.days.keys()], town.places]).toEqual([["2027-01-07"], {}]);
   });
   it("the database and the app know the same places", async () => {
     for (const place of PLACE_IDS) expect((await other.db.from("categories").insert({ name: `p-${place}`, place })).error, place).toBeNull();
@@ -61,7 +68,7 @@ describe("where things stand", () => {
   it("a category moved to another place loses nothing, builds oldest first, and can move back", async () => {
     const at = async (place: string | null) => { expect((await u.db.from("categories").update({ place }).eq("id", u.category("Studying"))).error).toBeNull(); return world(u); };
     expect(spots(await at("orchard"))).toEqual({ b2: 0, new: 1, a2: 2 }); // by date, then by when they were written
-    expect((await at(null)).entries).toEqual([]);
+    expect(spots(await at(null))).toEqual({ a2: null, b2: null, new: null }); // nothing built, but their days still count
     const back = await at("library");
     expect(spots(back)).toEqual({ a2: 0, b2: 1, new: 3 });
     expect(back.reach).toMatchObject({ library: 4, orchard: 3 });
@@ -99,7 +106,7 @@ describe("fog", () => {
     await add(v, "Work", "not fog", { minutes: 400 });
     expect((await world(v)).fog).toEqual([{ name: "Social media", minutes: 75, withoutMinutes: 1, weeklyTarget: null }]);
     expect((await world(v, "2027-03-01")).fog).toEqual([{ name: "Social media", minutes: 0, withoutMinutes: 0, weeklyTarget: null }]);
-    expect((await world(v)).entries.map((e) => e.text)).toEqual(["not fog"]);
+    expect((await world(v)).entries.filter((e) => e.piece !== null).map((e) => e.text)).toEqual(["not fog"]);
     await v.db.from("categories").update({ weekly_target: 60 }).eq("id", v.category("Social media"));
     const { fog } = await world(v);
     expect(fog[0].weeklyTarget).toBe(60);

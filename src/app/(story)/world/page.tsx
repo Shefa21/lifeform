@@ -4,7 +4,7 @@ import { WorldView } from "@/components/world-view";
 import { localDate } from "@/lib/dates";
 import { must } from "@/lib/must";
 import { requireUser } from "@/lib/supabase";
-import { townOf, worldSchema } from "@/lib/world";
+import { worldSchema } from "@/lib/world";
 
 export const metadata: Metadata = { title: "World" };
 
@@ -14,6 +14,5 @@ export default async function WorldPage({ searchParams }: PageProps<"/world">) {
   const { supabase, timeZone } = await requireUser();
   const today = localDate(new Date(), timeZone);
   const data = worldSchema.parse(must(await supabase.rpc("world_data", { today })));
-  const town = townOf(data, today);
-  return list ? <WorldList town={town} fog={data.fog} /> : <WorldView town={town} />;
+  return list ? <WorldList data={data} today={today} /> : <WorldView data={data} today={today} />;
 }

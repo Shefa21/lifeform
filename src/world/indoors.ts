@@ -7,7 +7,7 @@ export const DESK: [number, number, number][] = [[-6.25, 1.72, 0.1], [2.08, 1.72
 const LIGHTS = [...HANGING.map((p) => [...p, 11]), ...DESK.map((p) => [...p, 1.5])];
 
 /** A soft light carried by whoever is looking at one book. In the hall's own metres. */
-export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 } };
+export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** How high the walls stand so far. */ uTop: { value: 999 } };
 
 const LIGHT = /* glsl */ `
 const vec4 lights[${LIGHTS.length}] = vec4[](${LIGHTS.map((l) => `vec4(${l.map((v) => v.toFixed(3)).join()})`).join()});
@@ -38,7 +38,7 @@ vec3 grain(vec2 q, vec3 dark, vec3 light){
 /** `surface` may change: col, n (normal), shade (0..1 how open the spot is), gloss, hard */
 export function indoor(surface: string, uniforms: Record<string, IUniform> = {}) {
   return new ShaderMaterial({
-    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, ...uniforms },
+    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uTop: { value: 999 }, ...uniforms },
     vertexShader: `varying vec3 vP, vN, vL, vS; varying vec2 vUv; varying float vMark; varying vec3 vE; attribute float mark;
       #ifdef USE_INSTANCING_COLOR
         varying vec3 vTint;
@@ -58,7 +58,8 @@ export function indoor(surface: string, uniforms: Record<string, IUniform> = {})
         const vec3 vTint = vec3(1.);
       #endif
       ${LIGHT} ${Object.entries(uniforms).map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec3"} ${k};`).join("\n")}
-      void main(){ vec3 p = vP, n = normalize(vN), e = normalize(vP - vE); if (dot(n, e) > 0.) n = -n; vec3 col = vec3(.5); float shade = 1., gloss = 0., hard = 24.;
+      uniform float uTop;
+      void main(){ if (vP.y > uTop) discard; vec3 p = vP, n = normalize(vN), e = normalize(vP - vE); if (dot(n, e) > 0.) n = -n; vec3 col = vec3(.5); float shade = 1., gloss = 0., hard = 24.;
         ${surface}
         vec3 c = col * lampsAt(p, n) * shade; if (gloss > 0.) c += gloss * shade * shine(p, n, e, hard) * (.25 + .75 * pow(1. - max(dot(-e, n), 0.), 3.));
         gl_FragColor = vec4(c, 1.); }`,
@@ -68,7 +69,7 @@ export function indoor(surface: string, uniforms: Record<string, IUniform> = {})
 export const stoneWall = (wall: Texture) => indoor(`
   vec2 q = abs(n.z) > .5 ? vP.xy : vP.zy; vec4 t = texture2D(uWall, q / 4.6); float g = dot(t.rgb, vec3(.33));
   col = mix(t.rgb, vec3(g) * vec3(1., .93, .83), .6) * 1.15 + .02; vec3 dx = dFdx(vP), dy = dFdy(vP); n = normalize(n - (dFdx(g) * normalize(dx + 1e-5) + dFdy(g) * normalize(dy + 1e-5)) * .8);
-  shade = mix(.55, 1., smoothstep(.5, 1.6, vP.y)) * mix(1., .5, smoothstep(6., 10., vP.y));`, { uWall: { value: wall } });
+  shade = mix(.55, 1., smoothstep(.5, 1.6, vP.y)) * mix(1., .5, smoothstep(6., 10., vP.y));`, { uWall: { value: wall }, uTop: hand.uTop });
 
 export const roofWood = () => indoor(`
   vec2 q = abs(n.x) > .5 ? vP.zy : vec2(vP.x, vP.y + vP.z); col = grain(q, vec3(.035, .02, .011), vec3(.12, .072, .04)); float board = abs(fract(q.y / .24) - .5); col *= .55 + .45 * smoothstep(.0, .06, .5 - board); shade = .8;`);

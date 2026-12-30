@@ -1,12 +1,13 @@
 // The camera's way in: valley, place, inside, one object. Zooming moves along this one line, so every step can be
 // checked beforehand against walls and ground, and going back is the same way in reverse.
-import { HOME, PLAN, type Spot, type V3 } from "./plan";
+import { HOME, PLAN, type Pose, type Spot, type V3 } from "./plan";
 import { height, smooth } from "./terrain";
 import type { PlaceId } from "./town";
 
 export type View = { eye: V3; yaw: number; pitch: number };
 /** What a stop is, from the outside in. */
-export type Stop = "valley" | "place" | "inside" | "piece";
+export type Stop = "valley" | "place" | "inside" | "piece" | "day" | "month";
+export type Goal = { pose: Pose; via: V3[]; inside?: { pose: Pose; via: V3[] }; stop: Stop };
 
 export const aim = (eye: V3, look: V3) => { const x = look[0] - eye[0], y = look[1] - eye[1], z = look[2] - eye[2]; return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) }; };
 const nearest = (from: number, to: number) => to + Math.round((from - to) / (Math.PI * 2)) * Math.PI * 2;
@@ -27,8 +28,8 @@ function curve(points: V3[]) {
   return (t: number): V3 => { const s = t * total; let i = 1; while (i < fine.length - 1 && ends[i] < s) i++; const k = (s - ends[i - 1]) / (ends[i] - ends[i - 1] || 1); return [0, 1, 2].map((j) => fine[i - 1][j] + (fine[i][j] - fine[i - 1][j]) * k) as V3; };
 }
 
-export function route(id: PlaceId, spot: Spot | null, home: { yaw: number; pitch: number }) {
-  const p = PLAN[id], stops: Stop[] = ["valley", "place"], eyes: V3[] = [HOME, p.pose.eye], aims = [home, aim(p.pose.eye, p.pose.look)], vias: V3[][] = [p.via];
+export function route(to: PlaceId | Goal, spot: Spot | null, home: { yaw: number; pitch: number }) {
+  const p: Goal = typeof to === "string" ? { ...PLAN[to], stop: "place" } : to, stops: Stop[] = ["valley", p.stop], eyes: V3[] = [HOME, p.pose.eye], aims = [home, aim(p.pose.eye, p.pose.look)], vias: V3[][] = [p.via];
   if (p.inside) { stops.push("inside"); eyes.push(p.inside.pose.eye); aims.push(aim(p.inside.pose.eye, p.inside.pose.look)); vias.push(p.inside.via); }
   if (spot) { stops.push("piece"); eyes.push(spot.eye); aims.push(aim(spot.eye, spot.focus)); vias.push(spot.via ?? []); }
   for (let i = 1; i < aims.length; i++) aims[i] = { ...aims[i], yaw: nearest(aims[i - 1].yaw, aims[i].yaw) };

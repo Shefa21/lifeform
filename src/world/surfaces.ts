@@ -1,22 +1,23 @@
 // What the solid things are made of, and the lake.
-import { DataTexture, LinearFilter, PlaneGeometry, RedFormat, ShaderMaterial, Vector4, type Texture } from "three";
+import { DataTexture, DoubleSide, LinearFilter, Plane, PlaneGeometry, RedFormat, ShaderMaterial, Vector3, Vector4, type Material, type Texture } from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { AIR, air, over, solid } from "./air";
-import { height } from "./terrain";
+import { CONTACT, LIFE } from "./plan";
 
 export type Pictures = Record<"rock" | "moss" | "soil" | "pebbles" | "wall" | "roof" | "bark" | "foliage" | "sky" | "ripples" | "noise" | "stonesColour" | "stonesNormal" | "landNormal" | "landCover", Texture>;
 
-// Contact shadows are drawn into one picture: left half for the near shore, right half for the table under the trees
-export const CONTACT = { near: new Vector4(-8, -16, 16, 16), table: new Vector4(-24, -64, 32, 32) }; // x, z, width, depth
-
-export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
+/** `life`: how green the ground is around the lake. `v_grow`: how far each range of mountains has risen here. */
+export const land = (p: Pictures, contact: Texture, life: Texture) => solid(/* glsl */ `
   float R = length(vW.xz), far = smoothstep(205., 330., R), y = vW.y;
   vec3 macro = texture2D(uNoise, vW.xz * .011).rgb, patchy = texture2D(uNoise, vW.xz * .12).rgb;
-  vec3 cover = vec3(0.);
+  vec3 cover = vec3(0.); vec2 lf = (vW.xz - uGreenAt.xy) / uGreenAt.zw;
+  float green0 = lf.x > 0. && lf.x < 1. && lf.y > 0. && lf.y < 1. ? texture2D(uGreen, lf).r : 1., life = smoothstep(.04, .5, green0 + (patchy.g - .5) * .5 * (1. - green0)), up = v_grow.x;
   if (far > 0.) {
-    vec3 k = texture2D(uFanNormal, v_fan.xy).xyz; vec2 s = (k.xy - .5) * 2.;
-    nW = normalize(mix(nW, vec3(s.x, sqrt(max(.02, 1. - dot(s, s))), s.y), far * (1. - step(.001, v_fan.z))));
-    shade = mix(1., smoothstep(.1, .95, k.z), far); cover = texture2D(uFanCover, v_fan.xy).rgb * far;
+    vec2 at = v_fan.xy, at2 = vec2(1. - v_fan.x, v_grow.w); vec3 k = texture2D(uFanNormal, at).xyz; cover = texture2D(uFanCover, at).rgb;
+    if (v_grow.y > .01) { vec3 k2 = texture2D(uFanNormal, at2).xyz, c2 = texture2D(uFanCover, at2).rgb; if (v_grow.z < 0.) { k = vec3(1. - k2.x, k2.yz); cover = c2; up = v_grow.y; } }
+    vec2 s = (k.xy - .5) * 2. * up;
+    nW = normalize(mix(nW, vec3(s.x, sqrt(max(.02, 1. - dot(s, s))), s.y), far * (1. - step(.001, v_fan.z)) * mix(.4, 1., smoothstep(.55, .95, up))));
+    shade = mix(1., smoothstep(.1, .95, k.z), far * up); cover *= far * up;
   }
   float steep = sqrt(max(0., 1. - nW.y * nW.y)) / max(nW.y, .05), size = mix(6., 62., far);
   vec3 b = pow(abs(nW), vec3(3.)); b /= b.x + b.y + b.z;
@@ -35,15 +36,18 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
   float line = 330. + (macro.r - .5) * 40. + (texture2D(uNoise, vW.xz * .0013).g - .5) * 330.;
   float green = smoothstep(70., -90., y - line) * smoothstep(1.7, .75, steep + (rk.a - .75) * 1.2);
   vec3 floorCol = mix(vec3(.026, .034, .017), vec3(.075, .082, .036), smoothstep(.45, .8, macro.g));
-  vec3 col = mix(cliff, floorCol, green * far);
+  vec3 earth = mix(vec3(.15, .118, .09), vec3(.235, .19, .148), macro.g * .7 + patchy.b * .3);
+  vec3 col = mix(cliff, floorCol, green * far); col = mix(col, earth, far * smoothstep(.42, .06, up + (macro.b - .5) * .16));
   if (far < 1.) {
     vec4 ms = texture2D(uMoss, vW.xz / 2.7), so = texture2D(uSoil, vW.xz / 2.3), pb = texture2D(uPebbles, mat2(.8, .6, -.6, .8) * vW.xz / 1.25 + macro.rg * .4), pb2 = texture2D(uPebbles, mat2(.34, -.94, .94, .34) * vW.xz / 2.1); pb = mix(pb, pb2, smoothstep(-.12, .12, pb2.a - pb.a + patchy.g - .5)); pb.rgb *= .6 + .9 * patchy.r;
     float d = R / 60.; vec4 ms2 = texture2D(uMoss, vW.zx / 11.3); ms.rgb = mix(ms.rgb, ms2.rgb, clamp(d, .25, .8));
     ms.rgb = mix(vec3(dot(ms.rgb, vec3(.3, .6, .1))), ms.rgb, .72) * mix(vec3(.3, .37, .27), vec3(.56, .54, .4), smoothstep(.3, .7, macro.g)) * mix(.72, 1.2, texture2D(uNoise, vW.xz * .031).b);
     float wp = smoothstep(.34, .06, y + (patchy.r - .5) * .34) * 1.6, ws = smoothstep(.5, .72, patchy.g * .55 + macro.b * .5) * 1.1 + smoothstep(.75, .25, y) * .55; ws *= mix(1., .3, smoothstep(14., 46., R)); float wr = smoothstep(.72, 1.5, steep + (patchy.g - .5) * .7) * 1.5;
-    vec4 a = vec4(ms.a + .35, so.a + ws - .15, pb.a + wp - .5, rk.a + wr - .6); float top = max(max(a.x, a.y), max(a.z, a.w)) - .14; a = max(a - top, 0.); a /= dot(a, vec4(1.));
-    vec3 nearCol = ms.rgb * a.x + so.rgb * mix(.6, .4, smoothstep(9., 24., R)) * a.y + pb.rgb * mix(.34, .28, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
-    nearCol *= mix(1., .5, smoothstep(60., 110., R));
+    // Where nothing has grown yet: dry earth, with a paler crust and fine cracks
+    float bare = 1. - life; vec3 crust = mix(so.rgb * vec3(1.02, .96, .88), earth * (.55 + so.a * .75), .62) * mix(1.5, 1.05, wp);
+    vec4 a = vec4(ms.a + .35 - bare * 2., so.a + ws * life - .15 + bare * .55, pb.a + wp - .5, rk.a + wr - .6); float top = max(max(a.x, a.y), max(a.z, a.w)) - .14; a = max(a - top, 0.); a /= dot(a, vec4(1.));
+    vec3 nearCol = ms.rgb * a.x + mix(so.rgb * mix(.6, .4, smoothstep(9., 24., R)), crust, bare) * a.y + pb.rgb * mix(.34, .28, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
+    nearCol *= mix(1., mix(1., .5, life), smoothstep(60., 110., R));
     col = mix(nearCol, col, far);
     nW = tilt(nW, vW, h, .085 * (1. - far) * smoothstep(60., 8., R) + .0001);
     wet = (1. - far) * smoothstep(.26, .02, y + (patchy.b - .5) * .12);
@@ -54,15 +58,18 @@ export const land = (p: Pictures, contact: Texture) => solid(/* glsl */ `
     if (t.x > 0. && t.x < 1. && t.y > 0. && t.y < 1.) shade *= texture2D(uContact, vec2(t.x * .5 + .5, t.y)).r;
   }
   if (far > 0.) {
-    float sn = smoothstep(.2, .46, cover.r + (rk.a - .76) * 1.9 + (macro.b - .5) * .25) * far;
+    float sn = smoothstep(.2, .46, cover.r + (rk.a - .76) * 1.9 + (macro.b - .5) * .25) * far * smoothstep(190., 380., y);
     nW = tilt(nW, vW, h * mix(1., .3, sn), 24. * far); shade *= mix(mix(1., smoothstep(.5, .95, rk.a) * .75 + .35, 1. - sn), 1., green);
     col = mix(col, vec3(.74, .78, .86), sn); sunny = cover.b;
   }
   diffuseColor.rgb = col;`,
-  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: { value: contact }, uNear: { value: CONTACT.near }, uTable: { value: CONTACT.table } }, {}, "attribute vec3 fan;");
+  { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: { value: contact }, uNear: { value: new Vector4(...CONTACT.near) }, uTable: { value: new Vector4(...CONTACT.table) }, uGreen: { value: life }, uGreenAt: { value: new Vector4(LIFE.x, LIFE.z, LIFE.w, LIFE.d) } }, {}, "attribute vec3 fan; attribute vec4 grow;");
 
 /** Plain grey, for everything whose look is not approved yet. It still sits in the same light and mist. */
-export const clay = (tone: number) => solid("diffuseColor.rgb *= uClay * vec3(1., .985, .96);", { uClay: { value: tone } });
+/** For a building that is still rising: nothing above `top`, and the cut looks like the top of the wall. */
+export function unfinished(m: Material, top: number | null) { if (top === null) return m; m.side = DoubleSide; m.clippingPlanes = [new Plane(new Vector3(0, -1, 0), top)]; m.clipShadows = true; return m; }
+const TOP = "if (!gl_FrontFacing) { nW = vec3(0., 1., 0.); wet = 0.; diffuseColor.rgb = vec3(.3, .27, .235) * (.7 + .6 * texture2D(uNoise, vW.xz * .4).r); }";
+export const clay = (tone: number) => solid(`diffuseColor.rgb *= uClay * vec3(1., .985, .96); ${TOP}`, { uClay: { value: tone } });
 /** The piece you are looking at: paler, with a little warm light of its own. */
 export const bright = () => solid("diffuseColor.rgb = vec3(.95, .74, .48); shade = 1.5; diffuseColor.rgb *= .75 + max(0., .5 - nW.y) * .4;");
 /** The whole ground in grey, darker under water. */
@@ -80,13 +87,13 @@ export const masonry = (p: Pictures, tile: number) => solid(/* glsl */ `
   float damp = smoothstep(5.5, .3, vW.y + big.b * 3.); col = mix(col, col * vec3(.42, .5, .32), damp * .75);
   col = mix(col, vec3(.05, .065, .025), smoothstep(.55, .8, big.g + (nW.y > .6 ? .35 : 0.)) * .5 * (1. - smoothstep(9., 14., vW.y)));
   wet = smoothstep(.45, .05, vW.y) * .7; col *= mix(1., .45, wet);
-  nW = tilt(nW, vW, mix(w.a, fine.r * .25, v_mark), .16);
+  nW = tilt(nW, vW, mix(w.a, fine.r * .25, v_mark), .16); ${TOP}
   diffuseColor.rgb = col;`, { uWall: { value: p.wall }, uTile: { value: tile } }, {}, "attribute float mark;");
 export const slate = (p: Pictures) => solid(/* glsl */ `
   ${FRAME}
   vec4 w = texture2D(uRoof, q / 5.2); vec3 big = texture2D(uNoise, q * .05).rgb, one = texture2D(uNoise, q * .23).rgb;
   vec3 col = pow(w.rgb, vec3(1.35)) * vec3(.42, .45, .52) * mix(.55, 1.4, one.g); col = mix(col, vec3(.07, .08, .035) * (.6 + w.a), smoothstep(.52, .78, big.g) * .65);
-  wet = .16 * smoothstep(.3, .7, big.b); nW = tilt(nW, vW, w.a, .11); diffuseColor.rgb = col;`, { uRoof: { value: p.roof } });
+  wet = .16 * smoothstep(.3, .7, big.b); nW = tilt(nW, vW, w.a, .11); diffuseColor.rgb = col; ${TOP}`, { uRoof: { value: p.roof } });
 export const bark = (p: Pictures, tint = new Vector4(0.24, 0.26, 0.27, 1.7)) => solid(/* glsl */ `
   ${FRAME}
   vec4 w = texture2D(uBark, q / uTint.w); diffuseColor.rgb = pow(w.rgb, vec3(1.2)) * uTint.rgb * mix(.35, 1.3, smoothstep(.55, .95, w.a)); nW = tilt(nW, vW, w.a, .16); shade = .8;`, { uBark: { value: p.bark }, uTint: { value: tint } });
@@ -103,12 +110,13 @@ export const boulder = (p: Pictures) => solid(/* glsl */ `
   diffuseColor.rgb = col;`, {}, { map: p.stonesColour, normalMap: p.stonesNormal });
 
 // Lit windows: a warm room seen through old glass. uv is in metres on the wall
-export const panes = () => {
+export const panes = (top: number | null = null) => {
   const m = new ShaderMaterial({
-    side: 2, transparent: true, uniforms: air,
+    side: 2, transparent: true, uniforms: { ...air, uTop: { value: top ?? 999 } },
     vertexShader: "varying vec3 vW, vNW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vNW = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vW, vNW; varying vec2 vUv; ${AIR}
+    fragmentShader: `varying vec3 vW, vNW; varying vec2 vUv; uniform float uTop; ${AIR}
       void main(){
+        if (vW.y > uTop) discard;
         vec2 q = vUv; float room = texture2D(uNoise, floor(vW.xz * .16) * .137).r;
         float shelf = smoothstep(.12, .2, fract(q.y / .52)), book = texture2D(uNoise, vec2(floor(q.x / .07) * .031, floor(q.y / .52) * .17)).g;
         float lamp = exp(-pow((q.y - 3.1) * .42, 2.)), up = smoothstep(9.5, 1.5, q.y);
@@ -124,15 +132,15 @@ export const panes = () => {
   return m;
 };
 // Paper lamps: brightest in the middle, deeper colour where the paper turns away
-export const paper = () => new ShaderMaterial({
-  uniforms: air,
+export const paper = (top: { value: number } = { value: 999 }) => new ShaderMaterial({
+  uniforms: { ...air, uTop: top },
   vertexShader: `varying vec3 vW, vNW, vP; void main(){ vP = position; vec4 w = vec4(position, 1.); vec3 n = normal;
     #ifdef USE_INSTANCING
       w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
     #endif
     w = modelMatrix * w; vW = w.xyz; vNW = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `varying vec3 vW, vNW, vP; ${AIR}
-    void main(){ float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
+  fragmentShader: `varying vec3 vW, vNW, vP; uniform float uTop; ${AIR}
+    void main(){ if (vP.y > uTop) discard; float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
       gl_FragColor = vec4(airAt(mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), k * k) * rib * (1. - .25 * vP.y), vW), 1.); }`,
 });
 
@@ -143,20 +151,16 @@ export const dome = (sky: Texture) => new ShaderMaterial({
     void main(){ vec3 n = normalize(d); float across = degrees(atan(n.x, -n.z)) / 112. + .5; vec2 u = vec2(1. - abs(mod(across, 2.) - 1.), degrees(asin(clamp(n.y, 0., 1.))) / 72.);
       vec3 t = pow(texture2D(uDome, clamp(u, .002, .998)).rgb, vec3(2.2)), c = t / max(1. - t, .02);
       float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, .86), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.1, .95, .86), vec3(.4, .55, .72), smoothstep(.02, .42, n.y)) * uSky * 1.25;
+      if (uDawn > 0.) { float veil = dot(t, vec3(.33)); c = mix(c, firstLight(n) * (.86 + .5 * smoothstep(.25, .8, veil)), uDawn); }
       // The same fog as on the ground, thinner straight up
       float glow = max(dot(normalize(vec3(n.x, 0., n.z)), uGlowDir), 0.); glow *= glow * exp(-max(n.y, 0.) * 2.5);
       c = mix(mix(uHazeCool, uHazeWarm, glow) * 1.3 + .012, c, exp(-uThick * (1. + 1.7 * uThick * uThick) * 5. / (max(n.y, 0.) * 6. + .35)));
       gl_FragColor = vec4(c, 1.); }`,
 });
 
-function depths(x0: number, z0: number, w: number, d: number, nx: number, nz: number) {
-  const a = new Uint8Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = Math.max(0, Math.min(255, 128 - height(x0 + (w * (i + 0.5)) / nx, z0 + (d * (j + 0.5)) / nz) * 64));
-  const t = new DataTexture(a, nx, nz, RedFormat); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  return t;
-}
+const depth = (a: Uint8Array, nx: number, nz: number) => { const t = new DataTexture(a as Uint8Array<ArrayBuffer>, nx, nz, RedFormat); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 
-export function lake(p: Pictures, size: number, every: number) {
+export function lake(p: Pictures, deep: [Uint8Array, Uint8Array], size: number, every: number) {
   const m = new Reflector(new PlaneGeometry(1400, 1400), {
     textureWidth: size, textureHeight: size, clipBias: 0.002, multisample: size > 700 ? 2 : 0,
     shader: {
@@ -189,7 +193,7 @@ export function lake(p: Pictures, size: number, every: number) {
     },
   });
   const mat = m.material as ShaderMaterial;
-  Object.assign(mat.uniforms, air, { uRipples: { value: p.ripples }, uShallow: { value: depths(-10, -24, 20, 22, 128, 140) }, uDeep: { value: depths(-90, -410, 180, 400, 150, 330) } });
+  Object.assign(mat.uniforms, air, { uRipples: { value: p.ripples }, uShallow: { value: depth(deep[0], 128, 140) }, uDeep: { value: depth(deep[1], 150, 330) } });
   over(mat); mat.depthWrite = false;
   m.rotation.x = -Math.PI / 2; m.position.z = -500;
   const draw = m.onBeforeRender;
