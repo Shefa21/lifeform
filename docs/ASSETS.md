@@ -6,11 +6,11 @@ All of these come from Poly Haven (https://polyhaven.com, licence: https://polyh
 
 | Name | Used for |
 |---|---|
-| `aerial_rocks_02` | Cliffs and rock |
+| `aerial_rocks_02` | Cliffs and rock, cut stone (bridge, steps, path, tower) |
 | `forrest_ground_01` | Moss and short grass |
-| `forest_ground_04` | Soil |
+| `forest_ground_04` | Soil, garden beds, sand on building sites |
 | `ganges_river_pebbles` | Beach |
-| `castle_wall_slates` | Library and bridge walls |
+| `castle_wall_slates` | Stone walls of every building, chimneys, footings |
 | `roof_slates_02` | Roofs |
 | `pine_bark` | Bark and wood |
 | `fir_tree_01` (twig pictures only) | Fir boughs |
@@ -18,4 +18,4 @@ All of these come from Poly Haven (https://polyhaven.com, licence: https://polyh
 | `rock_moss_set_01`, `rock_moss_set_02` | Stones, simplified |
 | `belfast_sunset_puresky` | Sky and evening light, mirrored |
 
-The files in `public/world` are made from these by `scripts/world/assets.mjs`. The mountains are made by `scripts/world/land.mjs` and use no outside data. Trees, grass, reeds, flowers and buildings are made in `src/world/shapes.ts`.
+The files in `public/world` are made from these by `scripts/world/assets.mjs`. The mountains are made by `scripts/world/land.mjs` and use no outside data. Trees, grass, reeds, flowers and the library are made in `src/world/shapes.ts`, the other places in `src/world/places.ts`, and buildings that are still going up in `src/world/site.ts`. Wood, plaster, cloth, paint, leather, glass and posters use no pictures: they are worked out in `src/world/built.ts`.

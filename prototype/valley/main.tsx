@@ -9,7 +9,7 @@ import { towns } from "./sample";
 const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
 const tier = has<Tier>("high", "medium", "lowest", "low"), look = has<Look>("grey", "real") ?? "real";
 type Year = keyof typeof towns;
-const YEARS: [Year, string][] = [["empty", "Before"], ["day1", "Day 1"], ["day7", "7"], ["day31", "31"], ["day180", "180"], ["day365", "365"], ["day730", "Year 2"]];
+const YEARS: [Year, string][] = [["empty", "Before"], ["day1", "Day 1"], ["day7", "7"], ["day24", "24"], ["day31", "31"], ["day180", "180"], ["day365", "365"], ["day730", "Year 2"]];
 
 const last = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10), ends = (d: string) => last(d.slice(0, 7)) === d;
 const expose = (travel: unknown) => { Object.assign(window, { travel }); };

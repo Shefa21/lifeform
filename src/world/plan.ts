@@ -4,8 +4,9 @@ import { height, rng, shoreDistance } from "./terrain";
 import type { PlaceId } from "./town";
 
 export type V3 = [number, number, number];
-export type Shape = "block" | "slab" | "book" | "chair" | "lamp" | "cord" | "post" | "candle" | "pane" | "poster" | "plant" | "sapling" | "lantern" | "boat" | "plank";
-export type Part = { shape: Shape; p: V3; s: V3; turn?: number; tilt?: number; roll?: number };
+export type Shape = "block" | "slab" | "book" | "chair" | "lamp" | "cord" | "post" | "candle" | "pane" | "sash" | "poster" | "plant" | "sapling" | "lantern" | "boat" | "plank";
+/** `bent`: drawn as a bent plank on a boat, see `strake` in places.ts. */
+export type Part = { bent?: true; shape: Shape; p: V3; s: V3; turn?: number; tilt?: number; roll?: number };
 /** `focus` is what you tap, `eye` is where you stand to look at it. */
 export type Spot = { focus: V3; eye: V3; via?: V3[]; parts: Part[] };
 export type Pose = { eye: V3; look: V3 };
@@ -72,7 +73,7 @@ export const ARCHES = (() => {
   let x = -21.5 + pier;
   return widths.map((w) => { const span = (free * w) / sum, a = { mid: x + span / 2, half: span / 2, top: BRIDGE.deck(x + span / 2) - 1.15 }; x += span + pier; return a; });
 })();
-const STONES: V3[] = (() => {
+export const STONES: V3[] = (() => {
   const list: { p: V3; order: number }[] = [], W = 1.5, H = 0.93;
   for (let j = 0; j < 11; j++) for (let i = -18; i <= 18; i++) {
     const x = (i + (j % 2) / 2) * W, y = -0.35 + j * H, a = ARCHES.find((q) => Math.abs(x - q.mid) < q.half + W * 0.36);
@@ -94,6 +95,11 @@ const lantern = scattered(9, -37, 1.6, (x, z) => x > -0.5 && shoreDistance(x, z)
 const mooring = scattered(27, -84, 1.95, (x, z) => shoreDistance(x, z) < -3 && z < -34 && z > -103 && x > 13 + (z + 103) * 0.12);
 const tree = scattered(60, -98.5, 2.7, (x, z) => shoreDistance(x, z) > 5.5 && height(x, z) < 4 && Math.hypot(x - 52, z + 112) > 5 && x > 50 && Math.hypot(x - 62, z + 98) < 23);
 
+// ---- Boats in the workshop: one under the roof, two beside it ----
+export const HULLS: [number, number][] = [[0, 0.2], [9.8, 4.7], [9.8, -2.4]];
+/** The skin of a boat: x along the keel from -2.6 to 2.6, `up` 0 at the keel and 1 at the top. Gives height, and distance from the middle. */
+export const hullAt = (x: number, up: number): [number, number] => { const t = x / 5.2; return [0.62 + up * 0.92 + t * t * 1.1 * up, (0.09 + 0.89 * Math.sqrt(up)) * Math.max(0.04, 1 - 3.85 * t * t)]; };
+
 const standing = (x: number, z: number, y = ground(x, z)): V3 => [x, y, z];
 function place(at: V3, turn: number, p: Omit<Place, "at" | "turn">): Place { return { at, turn, ...p }; }
 const home = (x: number, z: number, dy = 0) => ({ at: [x, ground(x, z) + dy, z] as V3, turn: facingHome(x, z) });
@@ -105,6 +111,11 @@ const shop = home(39, -108.5, 0.3), w = local(shop.at, shop.turn);
 const house = home(57.5, -123.5, 0.3), h = local(house.at, house.turn);
 const cinema = home(-27, -46), c = local(cinema.at, cinema.turn);
 const garden = home(-16.5, -30), g = local(garden.at, garden.turn);
+/** Each garden bed lies level, just above the highest ground under it: [middle x, middle z, top of the soil], measured from the garden. */
+export const BEDS: V3[] = [0, 1, 2, 3, 4, 5].map((i) => {
+  const x = i % 2 ? 2.8 : -2.8, z = 1.2 - Math.floor(i / 2) * 2.7;
+  return [x, z, Math.max(...[-2.6, 0, 2.6].flatMap((a) => [-1, 0, 1].map((b) => { const q = g([x + a, 0, z + b]); return ground(q[0], q[2]); }))) - garden.at[1] + 0.07];
+});
 const bridge = local(BRIDGE.at, BRIDGE.turn), summit = standing(73.5, -138);
 
 export const PLAN: Record<PlaceId, Place> = {
@@ -138,16 +149,15 @@ export const PLAN: Record<PlaceId, Place> = {
     },
   }),
   workshop: place(shop.at, shop.turn, {
-    tap: w([0, 2.6, 0]), reach: 5.4, clear: [[39, -108.5, 10]],
+    tap: w([0, 2.6, 0]), reach: 5.4, clear: [[39, -108.5, 10], [48, -101.5, 4.5]],
     pose: { eye: w([-4.6, 2.2, 13.5]), look: w([0, 1.5, 0]) }, via: [[12, 3, -58]],
     walls: [[-4.5, 1.4, 0, 0.2, 2, 3.5], [4.5, 1.4, 0, 0.2, 2, 3.5], [0, 1.4, -3.5, 4.5, 2, 0.2]],
     spot: (n, size) => {
       // Boats, built plank by plank from the keel up. After three, timber for the next ones is stacked at the back
       const hull = Math.floor(n / 64);
       if (hull > 2) { const k = n - 192, row = Math.floor(k / 16), p: V3 = [-3.7 + (k % 16) * 0.48, 0.1 + (row % 9) * 0.13, -2.7 + Math.floor(row / 9) * 0.3]; return { focus: w(p), eye: w([p[0], p[1] + 0.8, p[2] + 2.2]), parts: [{ shape: "plank", p: w(p), s: [0.44, 0.1, lerp(0.5, 1.2, size)], turn: shop.turn }] }; }
-      const k = n % 64, strake = Math.floor(k / 8), side = k % 2 ? 1 : -1, along = Math.floor((k % 8) / 2), t = (along + 0.5) / 4 - 0.5, cx = [0, -9.5, 9.5][hull], cz = [0.2, 4.4, 4.4][hull], up = strake / 7;
-      const wide = (0.12 + 0.86 * Math.sqrt(up)) * (1 - 2.9 * t * t), p: V3 = [cx + t * 5.2, 0.62 + up * 0.92 + t * t * 1.1 * up, cz + side * wide];
-      return { focus: w(p), eye: w([p[0] * 0.9 + cx * 0.1, p[1] + 0.75, p[2] + (side > 0 ? 2.3 : 3.1)]), parts: [{ shape: "plank", p: w(p), s: [1.36, 0.17, lerp(0.028, 0.075, size)], turn: shop.turn + side * t * 1.15 * Math.sqrt(up + 0.05), tilt: side * (1 - up) * 0.95 }] };
+      const k = n % 64, strake = Math.floor(k / 8), side = k % 2 ? 1 : -1, along = Math.floor((k % 8) / 2), t = (along + 0.5) / 4 - 0.5, [cx, cz] = HULLS[hull], [y, wide] = hullAt(t * 5.2, (strake + 0.5) / 8), p: V3 = [cx + t * 5.2, y, cz + side * wide];
+      return { focus: w(p), eye: w([p[0] * 0.9 + cx * 0.1, p[1] + 0.75, p[2] + (side > 0 ? 2.3 : 3.1)]), parts: [{ bent: true, shape: "plank", p: w(p), s: [1.3, 0.15, lerp(0.02, 0.055, size)], turn: shop.turn }] };
     },
   }),
   table: place([TABLE.x, tableY, TABLE.z], TABLE.turn, {
@@ -157,7 +167,7 @@ export const PLAN: Record<PlaceId, Place> = {
       const [lx, lz] = lampSpot(n), top = tableY + 3.1 + chance(n, 1) * 2, bulb = lerp(0.1, 0.26, size), seats = 22, t = Math.floor(n / seats), at: V3 = [TABLE.x + [0, 2.35][Math.min(t, 1)], tableY, TABLE.z + [0, 2.55][Math.min(t, 1)]];
       const parts: Part[] = [{ shape: "lamp", p: [lx, top, lz], s: [bulb, bulb * 0.92, bulb] }, { shape: "cord", p: [lx, top + bulb + 0.45, lz], s: [0.012, 0.9, 0.012] }];
       let seat: V3, turn: number;
-      if (t < 2) { const k = n % seats, side = k % 2 ? 1 : -1; seat = toWorld(at, TABLE.turn, [-3.7 + Math.floor(k / 2) * 0.74, 0, side * (0.82 + chance(n, 2) * 0.24)]); turn = TABLE.turn + (side > 0 ? 0 : Math.PI) + (chance(n, 3) - 0.5) * 0.7; seat[1] = t ? ground(seat[0], seat[2]) : tableY; }
+      if (t < 2) { const k = n % seats, side = k % 2 ? 1 : -1; seat = toWorld(at, TABLE.turn, [-3.7 + Math.floor(k / 2) * 0.74, 0, side * (0.82 + chance(n, 2) * 0.24)]); turn = TABLE.turn + (side > 0 ? 0 : Math.PI) + (chance(n, 3) - 0.5) * 0.7; seat[1] = ground(seat[0], seat[2]); }
       else { const [x, z] = stool(n - seats * 2); seat = standing(x, z); turn = chance(n, 3) * 6.3; }
       parts.push({ shape: "chair", p: seat, s: [1, lerp(0.86, 1.12, size), 1], turn });
       // The first tree stands on the cape in between, so the way to the far seats goes round behind it, over the table
@@ -207,7 +217,7 @@ export const PLAN: Record<PlaceId, Place> = {
     tap: g([0, 0.7, 0]), reach: 3.6, clear: [[-16.5, -30, 8]],
     pose: { eye: g([4.4, 2.5, 7.6]), look: g([0, 0.4, -0.6]) }, via: [[-3, 3, -11]], walls: [],
     spot: (n, size) => {
-      const bed = Math.floor(n / 40), k = n % 40, col = bed % 2, row = Math.floor(bed / 2), x = (col ? 0.55 : -5.05) + (k % 10) * 0.5 + (chance(n, 1) - 0.5) * 0.1, z = 1.9 - row * 2.7 - Math.floor(k / 10) * 0.46, q = g([x, 0, z]), y = ground(q[0], q[2]) + 0.2, tall = lerp(0.16, 0.85, size);
+      const bed = Math.floor(n / 40), k = n % 40, col = bed % 2, row = Math.floor(bed / 2), x = (col ? 0.55 : -5.05) + (k % 10) * 0.5 + (chance(n, 1) - 0.5) * 0.1, z = 1.9 - row * 2.7 - Math.floor(k / 10) * 0.46, q = g([x, 0, z]), y = bed < BEDS.length ? garden.at[1] + BEDS[bed][2] : ground(q[0], q[2]), tall = lerp(0.16, 0.85, size);
       return { focus: [q[0], y + tall * 0.6, q[2]], eye: g([x + 0.35, y - garden.at[1] + tall * 0.6 + 0.75, z + 1.6]), parts: [{ shape: "plant", p: [q[0], y, q[2]], s: [tall * 0.62, tall, tall * 0.62], turn: chance(n, 2) * 6.3 }] };
     },
   }),
@@ -228,9 +238,9 @@ export const PLAN: Record<PlaceId, Place> = {
   }),
   tower: place(summit, 0, {
     tap: [summit[0], summit[1] + 3, summit[2]], reach: 4, clear: [[summit[0], summit[2], 8]],
-    pose: { eye: [59, summit[1] + 7, -116], look: [summit[0], summit[1] + 3, summit[2]] }, via: [[20, 8, -58]],
-    walls: [[0, 6, 0, 2.2, 8, 2.2]],
-    spot: (n, size) => { const ring = Math.floor(n / 12), a = ((n % 12) + (ring % 2) / 2) * (Math.PI / 6) - 2.2, R = 2.7 - Math.min(ring, 26) * 0.02, x = summit[0] + Math.cos(a) * R, z = summit[2] + Math.sin(a) * R, y = summit[1] - 0.1 + ring * 0.44, from = 2.16, by = Math.atan2(Math.sin(a - from), Math.cos(a - from)), via = Array.from({ length: Math.floor(Math.abs(by) / 0.6) }, (_, i): V3 => { const b = from + Math.sign(by) * i * 0.6; return [summit[0] + Math.cos(b) * 7, y + 2.4, summit[2] + Math.sin(b) * 7]; }); return { via, focus: [x, y, z], eye: [summit[0] + Math.cos(a) * (R + 3), Math.max(y + 0.6, height(summit[0] + Math.cos(a) * (R + 3), summit[2] + Math.sin(a) * (R + 3)) + 1.2), summit[2] + Math.sin(a) * (R + 3)], parts: [{ shape: "block", p: [x, y, z], s: [1.36, 0.42, lerp(0.4, 0.78, size)], turn: -a - Math.PI / 2 }] }; },
+    pose: { eye: [59, summit[1] + 8, -116], look: [summit[0], summit[1] + 3.4, summit[2]] }, via: [[20, 8, -58]],
+    walls: [[0, 7, 0, 2.2, 8, 2.2]],
+    spot: (n, size) => { const ring = Math.floor(n / 12), a = ((n % 12) + (ring % 2) / 2) * (Math.PI / 6) - 2.2, R = 2.7 - Math.min(ring, 26) * 0.02, x = summit[0] + Math.cos(a) * R, z = summit[2] + Math.sin(a) * R, y = summit[1] + 1.5 + ring * 0.44, from = 2.16, by = Math.atan2(Math.sin(a - from), Math.cos(a - from)), via = Array.from({ length: Math.floor(Math.abs(by) / 0.6) }, (_, i): V3 => { const b = from + Math.sign(by) * i * 0.6; return [summit[0] + Math.cos(b) * 7, y + 2.4, summit[2] + Math.sin(b) * 7]; }); return { via, focus: [x, y, z], eye: [summit[0] + Math.cos(a) * (R + 3), Math.max(y + 0.6, height(summit[0] + Math.cos(a) * (R + 3), summit[2] + Math.sin(a) * (R + 3)) + 1.2), summit[2] + Math.sin(a) * (R + 3)], parts: [{ shape: "block", p: [x, y, z], s: [1.36, 0.42, lerp(0.4, 0.78, size)], turn: -a - Math.PI / 2 }] }; },
   }),
 };
 
@@ -240,6 +250,10 @@ type Tree = [x: number, z: number, tall: number, turn: number, wide: number];
 
 /** Trees keep out of every planned place from the start. */
 export const isClear = (x: number, z: number) => Object.values(PLAN).some((p) => p.clear.some(([a, b, q]) => (x - a) * (x - a) + (z - b) * (z - b) < q * q));
+
+/** The floors of the buildings, half as wide and half as deep. No bush ever stands there, and grass gives way when the building comes. */
+const FLOORS: [PlaceId, number, number][] = [["reading", 4.4, 4.1], ["workshop", 5.6, 4.5], ["house", 5.6, 4.6]];
+export const onFloor = (x: number, z: number, built?: string) => FLOORS.some(([id, a, b]) => { if (built !== undefined && !built.includes(id)) return false; const [u, , v] = toLocal(PLAN[id].at, PLAN[id].turn, [x, 0, z]); return Math.abs(u) < a && Math.abs(v) < b; });
 
 /** What must stay open: the view of each place from the shore, and the way the camera flies to it, as points on the ground. */
 /** The walking path as a line on the ground. */

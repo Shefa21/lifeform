@@ -1,7 +1,7 @@
 // Everything about the valley that takes long to work out: the land, the trees, the grass, the shadows where things touch the ground.
 // It runs in a worker (see worker.ts), so that opening the valley never freezes the page. Plain numbers in, plain arrays out.
 import { alive, groveAt, lifeOf, monthOfIndex, nearestGrove, risen, shares, valleyLand, yearIndex, dayIndex, type Grove, type Life, type Rise } from "./nature";
-import { CONTACT, isClear, LIFE, PLAN, SHADE, TABLE } from "./plan";
+import { CONTACT, isClear, onFloor, LIFE, PLAN, SHADE, TABLE } from "./plan";
 import { clamp, FAN, height, lerp, mirror, noise2, readGround, rng, shoreDistance, smooth, type Ground, type Pixels } from "./terrain";
 
 /** Many of one thing: where each stands, its tint, and how many of them the first view can show. */
@@ -143,7 +143,7 @@ function forest(ground: Ground, land: Land, rise: Rise, life: Life, share: numbe
     const r = (k: number) => chance(i + 900001, k), a = (r(1) - 0.5) * 2.6, d = 24 + Math.pow(r(2), 0.8) * 230, x = Math.sin(a) * d, z = -Math.cos(a) * d, off = shoreDistance(x, z);
     if (off < 1.4 || (d < 60 && x > -24)) continue;
     const clear = isClear(x, z), y = height(x, z);
-    if (y > 24 || (clear && !(off < 4.6 && Math.hypot(x - 18, z + 132) < 34 && Math.hypot(x - 5, z + 109) > 6)) || noise2(x * 0.07 + 30, z * 0.07) < (clear ? 0.36 : 0.52) + smooth(5, 26, off) * 0.14 - r(3) * 0.08) continue;
+    if (y > 24 || onFloor(x, z) || (clear && !(off < 4.6 && Math.hypot(x - 18, z + 132) < 34 && Math.hypot(x - 5, z + 109) > 6)) || noise2(x * 0.07 + 30, z * 0.07) < (clear ? 0.36 : 0.52) + smooth(5, 26, off) * 0.14 - r(3) * 0.08) continue;
     const g = nearestGrove(x, z);
     if (!alive(life, g.index, g.far, r(4))) continue;
     const s = clear ? 1.3 + r(5) * 1.2 : 2.2 + r(6) * r(7) * 3.4;
@@ -200,8 +200,8 @@ function shoreOf(wide: number, life: Life, groves: Grove[], taken: string) {
     if (y < 0.14) continue;
     const g = nearestGrove(x, z);
     if (!alive(life, g.index, g.far, q(4))) continue;
-    // Grass gives way where a path or a garden bed has come
-    if ((taken.includes("path") && onPath(x, z)) || (taken.includes("garden") && Math.abs(x + 16.5) < 6.6 && Math.abs(z + 30) < 4.6)) continue;
+    // Grass gives way where a path, a garden bed or a floor has come
+    if (onFloor(x, z, taken) || (taken.includes("path") && onPath(x, z)) || (taken.includes("garden") && Math.abs(x + 16.5) < 6.6 && Math.abs(z + 30) < 4.6)) continue;
     // Taller where it is damp, short and dry in between, with single stems standing out
     const lush = smooth(0.35, 0.7, noise2(x * 0.13 + 8, z * 0.13)), s = ((lib ? 0.3 : 0.12) + lush * 0.3 + Math.pow(q(5), 5) * 0.4) * (0.7 + noise2(x * 0.5, z * 0.5) * 0.6);
     meadow[(i % 2) + (lib ? 2 : 0)].push({ x, y, z, s, turn: q(6) * 6.3, wide: Math.min(2.2, 0.62 / s), tint: lush > 0.5 ? [0.6 + q(7) * 0.35, 0.8 + q(8) * 0.3, 0.68 + q(9) * 0.3] : [0.85 + q(7) * 0.3, 0.8 + q(8) * 0.2, 0.66 + q(9) * 0.24] });

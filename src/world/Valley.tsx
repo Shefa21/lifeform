@@ -7,13 +7,16 @@ import {
   RepeatWrapping, Scene as World, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4, WebGLRenderTarget, type Camera, type DirectionalLight, type Group, type Material, type WebGLRenderer,
 } from "three";
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
-import { air, dawnOf, foliage, key, setDawn } from "./air";
+import { air, dawnOf, foliage, key, LAMPS, setDawn } from "./air";
 import Explore from "./Explore";
 import { around, type Crowd, type Made, type Order } from "./make";
 import { dayIndex, groveAt, lifeOf, PEAKS, risen, shares, valleyLand, yearIndex } from "./nature";
-import { LIBRARY, LIFE, PLAN, TABLE, toLocal } from "./plan";
-import { daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
-import { bark, boulder, clay, dome, greyLand, grown, greyWater, lake, land, masonry, panes, paper, slate, type Pictures, unfinished } from "./surfaces";
+import { LIBRARY, LIFE, PLAN, TABLE, toLocal, toWorld } from "./plan";
+import { FIRES } from "./places";
+import { site } from "./site";
+import { crop, daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
+import { built } from "./built";
+import { bark, boulder, clay, dome, greyLand, grown, greyWater, lake, land, masonry, panes, slate, type Pictures } from "./surfaces";
 import { FAN, height, readGround, type Pixels } from "./terrain";
 import { hand } from "./indoors";
 import { monthsOf, stageOf, wallsOf, type PlaceId, type Town as Built } from "./town";
@@ -160,7 +163,8 @@ async function shape(kit: Kit, gl: WebGLRenderer) {
     firCard: card(0.26), oakCard: card(0.52), firPic: foliage({ ...a, flat: true, thin: 0.25 }), oakPic: foliage({ ...b, flat: true, thin: 0.35, tone: 0.42 }),
     firs: firTrees.slice(0, 3), leafy: await all([() => oak(21, 8, 640, 0.108), () => oak(26, 7, 560, 0.114), () => oak(33, 9, 700, 0.102)]), shade: await all([() => oak(12, 11, 1500, 0.074), () => oak(17, 9, 900, 0.086)]),
     needles: foliage({ map, thin: 0.25, sway: 0.16 }), leaves: foliage({ map, thin: 0.75, sway: 0.2 }), wood: bark(kit.pictures, new Vector4(0.42, 0.42, 0.42, 1.7)),
-    grass: tuft(5, 13, 0.85, 0.05, 2), flower: lupin(2), blades: foliage({ thin: 0.7, sway: 0.05, gloss: 0.5 }), petals: foliage({ thin: 1, sway: 0.03 }),
+    young: await all([() => oak(61, 6, 190, 0.17), () => oak(67, 5, 160, 0.18)]), crops: await all([() => crop(0), () => crop(1), () => crop(2)]),
+    grass: tuft(5, 13, 0.85, 0.05, 2), flower: lupin(2), blades: foliage({ thin: 0.7, sway: 0.05, gloss: 0.5 }), crop: foliage({ thin: 0.6, sway: 0.03, gloss: 0.06 }), petals: foliage({ thin: 1, sway: 0.03 }),
   };
   const shore = {
     stones: await all(kit.stones.map((s) => () => stone(s))), pebbles: await all(kit.stones.slice(0, 3).map((s) => () => stone(s, true))), rock: boulder(kit.pictures), sedge: await all([() => reeds(1, 26, 0.2), () => reeds(2, 20, 0.17), () => reeds(3, 30, 0.24)]), tufts: [tuft(1, 34, 0.5, 0.034), tuft(2, 28, 0.42, 0.04), tuft(3, 40, 0.55, 0.03)], far: [tuft(5, 13, 0.85, 0.05, 2), tuft(6, 11, 0.75, 0.056, 2)],
@@ -223,32 +227,41 @@ const picture = (data: Uint8Array, w: number, h: number, mips: boolean) => { con
 
 // ---- What entries have built ----
 const Inside = lazy(() => import("./Inside"));
-function Places({ kit, town, travel, grey, indoors }: { kit: Kit; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
+function Places({ kit, make, town, travel, grey, indoors }: { kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
   const stage = town.places.library ? stageOf("library", town.places.library.reach) : 0, table = !!town.places.table, hall = useRef<Group>(null), [near, setNear] = useState(false);
-  useFrame(() => { const now = travel.place === "library" && travel.s > 0.5; if (now !== near) setNear(now); });
+  useFrame(() => { const now = travel.place === "library" && travel.s > 0.5; if (now !== near) setNear(now);
+    // The lamps of the place you walk up to light the grass around it, and fade as you leave
+    const at = travel.place, k = at && town.places[at] && !grey && wallsOf(at, town.places[at]!.reach) === null ? Math.min(1, travel.s) : 0;
+    for (const i of [0, 1]) { const f = at && FIRES[at]?.[i], lamp = air.uLamp.value[LAMPS - 2 + i]; if (!f || !k) { lamp.set(0, -999, 0, 1); continue; } lamp.set(...toWorld(PLAN[at].at, PLAN[at].turn, [f[0], f[1], f[2]]), f[3] * 1.35); air.uLampCol.value[LAMPS - 2 + i].setRGB(1.7 * k, 0.92 * k, 0.4 * k); }
+  });
   // Buildings rise from the ground with their first entries
-  const top = (id: PlaceId) => { const t = town.places[id] ? wallsOf(id, town.places[id]!.reach) : null; return t === null ? null : PLAN[id].at[1] + t; }, tops = (Object.keys(PLAN) as PlaceId[]).map((id) => top(id) ?? "").join(), walls = top("library");
-  const paint = useMemo<Paint>(() => { const tone = grey ? 0.42 : 0.3, body = clay(tone), piece = clay(grey ? 0.55 : 0.38), glow = paper(), rising = new Map((Object.keys(PLAN) as PlaceId[]).filter((id) => top(id) !== null).map((id) => [id, unfinished(clay(tone), top(id))])); return { body: (id) => rising.get(id) ?? body, piece: () => piece, glow }; }, [grey, tops]); // eslint-disable-line react-hooks/exhaustive-deps
-  const made = useMemo(() => (stage ? library(stage) : null), [stage]);
-  const mats = useMemo(() => ({ stone: unfinished(masonry(kit.pictures, 5.2), walls), roof: unfinished(slate(kit.pictures), walls), glass: panes(walls) }), [kit, walls]);
-  useEffect(() => { hand.uTop.value = walls === null ? 999 : walls - LIBRARY.at[1]; }, [walls]);
+  const walls = town.places.library ? wallsOf("library", town.places.library.reach) : null, rising = useMemo(() => (walls === null ? null : site("library", walls)), [walls]);
+  useEffect(() => () => rising?.dispose(), [rising]);
+  const paint = useMemo<Paint>(() => {
+    const some = (picked = false) => (grey ? clay(picked ? 0.7 : 0.42) : built(kit.pictures, picked)), body = some();
+    return { piece: body, picked: some(true), grows: { plant: make.crops.map((geometry) => [{ geometry, material: make.crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: make.leaves }, { geometry: t.wood, material: make.wood }]) } };
+  }, [grey, kit, make]);
+  const made = useMemo(() => (stage && !rising ? library(stage) : null), [stage, rising]);
+  const mats = useMemo(() => ({ stone: masonry(kit.pictures, 5.2), roof: slate(kit.pictures), glass: panes() }), [kit]);
+  useEffect(() => { hand.uOpen.value = walls === null ? 0 : 1; }, [walls]);
   // Warm light that falls from windows and lamps onto what is near them
   useLayoutEffect(() => {
     const c = Math.cos(LIBRARY.turn), n = Math.sin(LIBRARY.turn), by = LIBRARY.at, y = height(TABLE.x, TABLE.z), lamp = (i: number, x: number, h: number, z: number, reach: number, k: number) => { air.uLamp.value[i].set(x, h, z, reach); air.uLampCol.value[i].setRGB(1.0 * k, 0.56 * k, 0.24 * k); };
-    const lib = (i: number, x: number, h: number, z: number, reach: number, k: number) => lamp(i, by[0] + x * c + z * n, by[1] + h, by[2] - x * n + z * c, reach, k), on = stage && !grey ? (walls === null ? 1 : Math.min(1, Math.max(0.12, (walls - LIBRARY.at[1] - 1.5) / 7))) : 0, eat = table ? 1 : 0;
+    const lib = (i: number, x: number, h: number, z: number, reach: number, k: number) => lamp(i, by[0] + x * c + z * n, by[1] + h, by[2] - x * n + z * c, reach, k), on = stage && !grey && walls === null ? 1 : 0, eat = table ? 1 : 0;
     lib(0, -17.5, 4.5, 0, 26, 3.4 * on); lib(1, -6.5, 4, 11, 19, 2.6 * on); lib(2, 5.5, 4, 14, 20, 2.2 * on);
     lamp(3, -7.4, y + 2.9, -45, 13, 2 * eat); lamp(4, -4, y + 2.7, -44.4, 12, 2 * eat); lamp(5, -12.6, y + 3.2, -43.6, 11, 1.3 * eat);
   }, [stage, table, grey, walls]);
   return (
     <group>
-      <group visible={!indoors}><Town town={town} paint={paint} skip={SKIP} hide={SKIP} /></group>
-      <Chosen travel={travel} />
-      {made && (
+      <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} /></group>
+      <Chosen travel={travel} paint={paint} />
+      {(made || rising) && (
         <group ref={hall} position={LIBRARY.at} rotation={[0, LIBRARY.turn, 0]}>
-          <mesh visible={!indoors} geometry={made.stone} material={grey ? paint.body("library") : mats.stone} castShadow receiveShadow />
-          <mesh visible={!indoors} geometry={made.roof} material={grey ? paint.body("library") : mats.roof} castShadow receiveShadow />
-          {!grey && <mesh geometry={made.lit} material={mats.glass} />}
-          {near && <Suspense fallback={null}><Inside travel={travel} books={town.places.library!.pieces} wall={kit.pictures.wall} /></Suspense>}
+          {rising && <mesh geometry={rising} material={paint.piece} castShadow receiveShadow />}
+          {made && <mesh visible={!indoors} geometry={made.stone} material={grey ? paint.piece : mats.stone} castShadow receiveShadow />}
+          {made && <mesh visible={!indoors} geometry={made.roof} material={grey ? paint.piece : mats.roof} castShadow receiveShadow />}
+          {made && !grey && <mesh geometry={made.lit} material={mats.glass} />}
+          {near && <Suspense fallback={null}><Inside travel={travel} books={town.places.library!.pieces} wall={kit.pictures.wall} begun={!!rising} /></Suspense>}
         </group>
       )}
     </group>
@@ -356,7 +369,7 @@ function useMade(kit: Kit, town: Built, q: Quality, wide: number) {
   const [made, setMade] = useState<Made>(), [failed, setFailed] = useState<Error>();
   useEffect(() => {
     let on = true;
-    const order: Order = { days: [...town.days.keys()], months: [...monthsOf(town.days.keys())], rows: q.rows, trees: q.trees, near: q.near, wide, tables: !!town.places.table, taken: ["path", "garden"].filter((id) => town.places[id as PlaceId]).join() };
+    const order: Order = { days: [...town.days.keys()], months: [...monthsOf(town.days.keys())], rows: q.rows, trees: q.trees, near: q.near, wide, tables: !!town.places.table, taken: ["path", "garden", "reading", "workshop", "house"].filter((id) => town.places[id as PlaceId]).join() };
     kit.shop.make(order).then((m) => on && setMade(m), (e) => on && setFailed(e));
     return () => { on = false; };
   }, [kit, town, q, wide]);
@@ -414,7 +427,7 @@ function Whole({ kit, shapes, made, q, look, town, travel, onReady, onSlow }: { 
         <Land made={made} material={material} away={away} />
         <Forest make={shapes.forest} made={made} grey={grey} town={town} travel={travel} near={q.near} /><Shore make={shapes.shore} made={made} q={q} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       </group>
-      <Places kit={kit} town={town} travel={travel} grey={grey} indoors={indoors} />
+      <Places kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
       <Explore town={town} travel={travel} onAway={setAway} /><Film q={q} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );

@@ -116,6 +116,15 @@ export function hallLining() {
   return { walls: walls.done(), wood: wood.done() };
 }
 
+/** Terrace and steps down to the water. */
+export function terrace() {
+  const stone = new Kit();
+  stone.box(33, 3.2, 5.4, [-1, -1.9, 10.4]).dressed().box(33.3, 0.16, 5.7, [-1, -0.26, 10.4]);
+  for (let i = 0; i < 9; i++) stone.box(5, 0.34, 0.75, [-8.4, -0.55 - i * 0.32, 13.4 + i * 0.7]);
+  for (let i = 0; i < 13; i++) if (Math.abs(-15.6 + i * 2.5 + 8.4) > 2.7) stone.box(0.34, 0.95, 0.34, [-15.6 + i * 2.5, 0.15, 12.8]);
+  return stone;
+}
+
 // The reading hall. It begins as one hall by the water and gains wings: 1 hall, 2 low range, 3 back wing and tower, 4 dormers and chimneys.
 export function library(stage = 4) {
   const stone = new Kit(), roof = new Kit(), lit = new Kit();
@@ -151,17 +160,13 @@ export function library(stage = 4) {
     lit.add(glass([0, 0, 1.15, 1.7]), [x, 11.2, 4.62]);
     for (const k of [1, -1]) roof.box(1.55, 0.16, 3.2, [x + k * 0.58, 13.55, 3.2], [0, 0, -k * 0.75]);
   }
-  // Terrace and steps down to the water
-  stone.mark = 0;
-  stone.box(33, 3.2, 5.4, [-1, -1.9, 10.4]).dressed().box(33.3, 0.16, 5.7, [-1, -0.26, 10.4]);
-  for (let i = 0; i < 9; i++) stone.box(5, 0.34, 0.75, [-8.4, -0.55 - i * 0.32, 13.4 + i * 0.7]);
-  for (let i = 0; i < 13; i++) if (Math.abs(-15.6 + i * 2.5 + 8.4) > 2.7) stone.box(0.34, 0.95, 0.34, [-15.6 + i * 2.5, 0.15, 12.8]);
+  stone.take(terrace(), [0, 0, 0]);
   return { stone: stone.done(), roof: roof.done(), lit: lit.done() };
 }
 
-// ---- Bridge: arches across the narrows, rising gently to the middle ----
+// ---- Bridge: arches across the narrows, rising gently to the middle. This is its inside, narrower than the stones around it ----
 export function bridge(length: number, spans: number) {
-  const kit = new Kit(), W = 4.4, rise = (x: number) => 6.2 + 3.3 * Math.cos((x / length) * Math.PI);
+  const kit = new Kit(), W = 3.3, rise = (x: number) => 6.2 + 3.3 * Math.cos((x / length) * Math.PI);
   const s = new Shape(), n = 28;
   s.moveTo(-length / 2 - 6, -4);
   for (let i = 0; i <= n; i++) { const x = -length / 2 - 6 + ((length + 12) * i) / n; s.lineTo(x, rise(x)); }
@@ -170,7 +175,6 @@ export function bridge(length: number, spans: number) {
   const widths = Array.from({ length: spans }, (_, i) => 1 + 0.42 * Math.sin(((i + 0.5) / spans) * Math.PI));
   const pier = 1.9, free = length - pier * (spans + 1), sum = widths.reduce((a, b) => a + b, 0);
   let x = -length / 2 + pier;
-  const piers: number[] = [];
   for (const w of widths) {
     const span = (free * w) / sum, mid = x + span / 2, top = rise(mid) - 1.15, h = new Path();
     h.moveTo(mid - span / 2, -3.7);
@@ -179,48 +183,10 @@ export function bridge(length: number, spans: number) {
     h.absellipse(mid, 0.9, span / 2, top - 0.9, 0, Math.PI, false, 0);
     h.closePath();
     s.holes.push(h);
-    piers.push(x - pier / 2);
     x += span + pier;
   }
-  piers.push(x - pier / 2);
   kit.add(new ExtrudeGeometry(s, { depth: W, bevelEnabled: false, curveSegments: 14 }), [0, 0, -W / 2]);
-  for (const p of piers) for (const side of [1, -1]) kit.add(new CylinderGeometry(0.05, 1.35, 6.4, 4), [p, 0.4, side * (W / 2 + 0.25)], [0, Math.PI / 4, 0]);
-  for (const side of [1, -1])
-    for (let i = 0; i < n; i++) {
-      const a = -length / 2 - 6 + ((length + 12) * i) / n, b = a + (length + 12) / n, ya = rise(a), yb = rise(b);
-      kit.box(Math.hypot(b - a, yb - ya) + 0.06, 0.95, 0.38, [(a + b) / 2, (ya + yb) / 2 + 0.45, side * (W / 2 - 0.12)], [0, 0, Math.atan2(yb - ya, b - a)]);
-    }
   return kit.done();
-}
-
-// ---- Table under the trees ----
-export function longTable(length: number) {
-  const kit = new Kit(), r = rng(4);
-  kit.box(length, 0.07, 0.98, [0, 0.75, 0]).box(length - 0.3, 0.26, 0.05, [0, 0.6, 0.5]);
-  for (let x = -length / 2 + 0.5; x < length / 2; x += 2.1) for (const z of [-0.36, 0.36]) kit.box(0.09, 0.76, 0.09, [x, 0.37, z]);
-  for (let i = 0; i < Math.floor(length / 0.72); i++)
-    for (const s of [1, -1]) {
-      const x = -length / 2 + 0.45 + i * 0.72 + (r() - 0.5) * 0.14, z = s * (0.8 + r() * r() * 0.7), y = (r() - 0.5) * 0.9, c = Math.cos(y), n = Math.sin(y);
-      kit.box(0.44, 0.05, 0.42, [x, 0.45, z], [0, y, 0]).box(0.42, 0.07, 0.03, [x + n * 0.2 * s, 0.94, z + c * 0.2 * s], [0, y, 0]).box(0.4, 0.05, 0.03, [x + n * 0.2 * s, 0.76, z + c * 0.2 * s], [0, y, 0]);
-      for (const e of [-0.19, 0.19]) kit.box(0.035, 0.55, 0.035, [x + n * 0.2 * s + e * c, 0.7, z + c * 0.2 * s - e * n]);
-      for (const [a, b] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]]) kit.box(0.045, 0.45, 0.045, [x + a, 0.22, z + b]);
-    }
-  kit.dressed().box(length - 0.7, 0.012, 0.44, [0, 0.793, 0]).box(0.012, 0.2, 0.44, [length / 2 - 0.02, 0.7, 0]); // a linen runner, then plates and cups
-  for (let i = 0; i < length * 1.6; i++) kit.add(new CylinderGeometry(0.125, 0.09, 0.02, 12), [(r() - 0.5) * (length - 0.6), 0.8, (r() > 0.5 ? 1 : -1) * 0.33]);
-  for (let i = 0; i < length * 2.2; i++) kit.add(new CylinderGeometry(0.05 + r() * 0.08, 0.05 + r() * 0.06, 0.05 + r() * 0.24, 7), [(r() - 0.5) * (length - 0.5), 0.87, (r() - 0.5) * 0.7]);
-  return kit.done();
-}
-export function rope(a: V3, b: V3, sag: number, lamps: number, seed: number) {
-  const r = rng(seed), A = new Vector3(...a), B = new Vector3(...b);
-  const at = (t: number) => A.clone().lerp(B, t).add(new Vector3(0, -sag * 4 * t * (1 - t), 0));
-  const cord = new Kit().add(new TubeGeometry(new CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => at(i / 12))), 26, 0.012, 3));
-  const bulbs: { p: V3; r: number }[] = [];
-  for (let i = 0; i < lamps; i++) {
-    const p = at((i + 0.7 + r() * 0.5) / (lamps + 0.6)), drop = 0.15 + r() * 0.7, size = 0.13 + r() * r() * 0.15;
-    cord.add(new CylinderGeometry(0.008, 0.008, drop, 3), [p.x, p.y - drop / 2, p.z]);
-    bulbs.push({ p: [p.x, p.y - drop - size, p.z], r: size });
-  }
-  return { cord: cord.done(), bulbs };
 }
 
 // ---- Growing things ----
@@ -370,4 +336,27 @@ export function stone(s: Stone, small = false) {
   g.setAttribute("uv", new BufferAttribute(Float32Array.from(s.u, (v, i) => (i % 2 ? 1 - v / 512 : v / 1024)), 2));
   g.setIndex(small ? s.low : s.i);
   return g;
+}
+
+/** A broad leaf that bends over: narrow at the stem, widest past the middle. */
+function broad(l: Leaves, at: Vector3, turn: number, long: number, wide: number, rise: number, drop: number, low: V3, high: V3) {
+  const d = new Vector3(Math.cos(turn), 0, Math.sin(turn)), side = new Vector3(-d.z, 0, d.x), n = 5, widths = [0.12, 0.62, 0.95, 1, 0.72, 0.08];
+  const pts = widths.map((_, i) => { const k = i / n; return at.clone().addScaledVector(d, long * k).addScaledVector(UP, long * (rise * k - drop * k * k)); });
+  l.strip(pts, [side], widths.map((w) => w * wide), () => UP.clone().addScaledVector(d, -0.4), (k) => [0.5, k], (k) => low.map((v, c) => v + (high[c] - v) * Math.min(1, k * 1.3)) as V3);
+}
+// Garden plants, one unit tall: a leafy head, a staked plant with red fruit, and herbs in flower. Their leaves take the instance colour
+export function crop(kind: 0 | 1 | 2) {
+  const r = rng(kind * 61 + 8), l = new Leaves();
+  if (kind === 0) for (let i = 0; i < 24; i++) { const t = i / 24; broad(l, new Vector3(0, 0.03 + t * 0.22, 0), i * 2.4 + r() * 0.3, 0.75 - t * 0.3 + r() * 0.1, 0.44 - t * 0.14, 0.75 + t * 1.5, 0.75 - t * 0.2, [0.02, 0.032, 0.014], [0.055 + t * 0.035, 0.1 + t * 0.05, 0.04 + t * 0.02]); }
+  if (kind === 1) {
+    for (const t of [0, 1.57]) l.strip([new Vector3(0.05, -0.05, 0), new Vector3(0.05, 1.02, 0)], [new Vector3(Math.cos(t), 0, Math.sin(t))], [0.024, 0.024], () => new Vector3(1, 0.2, 0), () => [0, 1], () => [0.16, 0.12, 0.075]);
+    for (let i = 0; i < 64; i++) { const y = 0.1 + (i / 64) * 0.86, a = i * 2.4, d = 0.05 + r() * 0.13 * (1.2 - y); broad(l, new Vector3(0.05 + Math.cos(a) * d * 0.3, y, Math.sin(a) * d * 0.3), a + r() - 0.5, 0.2 + r() * 0.16 * (1.3 - y), 0.115, 0.5, 0.9, [0.022, 0.038, 0.014], [0.055, 0.1, 0.032]); }
+    for (let i = 0; i < 9; i++) { const a = i * 2.1, p = new Vector3(Math.cos(a) * 0.17, 0.25 + i * 0.065, Math.sin(a) * 0.17); for (const t of [0, 1.05, 2.1]) l.strip([p.clone().add(new Vector3(0, -0.035, 0)), p.clone().add(new Vector3(0, -0.02, 0)), p.clone().add(new Vector3(0, 0.02, 0)), p.clone().add(new Vector3(0, 0.032, 0))], [new Vector3(Math.cos(t), 0, Math.sin(t))], [0.014, 0.052, 0.052, 0.014], (v) => v.clone().sub(p).multiplyScalar(20).add(new Vector3(Math.cos(a), 0.2, Math.sin(a))), () => [0, 1], () => (i % 4 ? [0.42, 0.04, 0.022] : [0.36, 0.24, 0.04])); }
+  }
+  if (kind === 2) for (let i = 0; i < 46; i++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * 0.2, foot = new Vector3(Math.cos(a) * d, -0.03, Math.sin(a) * d), tall = 0.6 + r() * 0.4, lean = 0.1 + d * 1.6;
+    blade(l, r, foot, tall * 0.72, 0.022, lean, a, [0.03, 0.04, 0.024], [0.075, 0.105, 0.06], 0.4, 3);
+    if (i % 2) { const top = foot.clone().add(new Vector3(Math.cos(a) * lean * 0.45, tall * 0.66, Math.sin(a) * lean * 0.45)), tip = top.clone().add(new Vector3(Math.cos(a) * 0.05, 0.26, Math.sin(a) * 0.05)); for (const t of [0, 1.57]) l.strip([top, top.clone().lerp(tip, 0.4), tip], [new Vector3(Math.cos(t), 0, Math.sin(t))], [0.018, 0.045, 0.012], () => new Vector3(Math.cos(a), 0.5, Math.sin(a)), () => [0, 1], (q) => [0.115 + q * 0.05, 0.075 + q * 0.03, 0.2 + q * 0.07]); }
+  }
+  return l.done();
 }

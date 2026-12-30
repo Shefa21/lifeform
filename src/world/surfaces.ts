@@ -1,5 +1,5 @@
 // What the solid things are made of, and the lake.
-import { DataTexture, DoubleSide, LinearFilter, Plane, PlaneGeometry, RedFormat, ShaderMaterial, Vector3, Vector4, type Material, type Texture } from "three";
+import { DataTexture, LinearFilter, PlaneGeometry, RedFormat, ShaderMaterial, Vector4, type Texture } from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { AIR, air, over, solid } from "./air";
 import { CONTACT, LIFE } from "./plan";
@@ -68,12 +68,8 @@ export const land = (p: Pictures) => solid(/* glsl */ `
   { uRock: { value: p.rock }, uMoss: { value: p.moss }, uSoil: { value: p.soil }, uPebbles: { value: p.pebbles }, uFanNormal: { value: p.landNormal }, uFanCover: { value: p.landCover }, uContact: grown.uContact, uNear: { value: new Vector4(...CONTACT.near) }, uTable: { value: new Vector4(...CONTACT.table) }, uGreen: grown.uGreen, uGreenAt: { value: new Vector4(LIFE.x, LIFE.z, LIFE.w, LIFE.d) } }, {}, "attribute vec3 fan; attribute vec4 grow;");
 
 /** Plain grey, for everything whose look is not approved yet. It still sits in the same light and mist. */
-/** For a building that is still rising: nothing above `top`, and the cut looks like the top of the wall. */
-export function unfinished(m: Material, top: number | null) { if (top === null) return m; m.side = DoubleSide; m.clippingPlanes = [new Plane(new Vector3(0, -1, 0), top)]; m.clipShadows = true; return m; }
 const TOP = "if (!gl_FrontFacing) { nW = vec3(0., 1., 0.); wet = 0.; diffuseColor.rgb = vec3(.3, .27, .235) * (.7 + .6 * texture2D(uNoise, vW.xz * .4).r); }";
 export const clay = (tone: number) => solid(`diffuseColor.rgb *= uClay * vec3(1., .985, .96); ${TOP}`, { uClay: { value: tone } });
-/** The piece you are looking at: paler, with a little warm light of its own. */
-export const bright = () => solid("diffuseColor.rgb = vec3(.95, .74, .48); shade = 1.5; diffuseColor.rgb *= .75 + max(0., .5 - nW.y) * .4;");
 /** The whole ground in grey, darker under water. */
 export const greyLand = () => solid("diffuseColor.rgb = mix(vec3(.2), vec3(.36), smoothstep(-.4, .3, vW.y)) * mix(1., 1.7, smoothstep(300., 700., vW.y)); if (v_fan.x < -1.) discard;", {}, {}, "attribute vec3 fan;");
 export const greyWater = () => solid("diffuseColor.rgb = vec3(.13, .145, .165); nW = vec3(0., 1., 0.);");
@@ -99,10 +95,6 @@ export const slate = (p: Pictures) => solid(/* glsl */ `
 export const bark = (p: Pictures, tint = new Vector4(0.24, 0.26, 0.27, 1.7)) => solid(/* glsl */ `
   ${FRAME}
   vec4 w = texture2D(uBark, q / uTint.w); diffuseColor.rgb = pow(w.rgb, vec3(1.2)) * uTint.rgb * mix(.35, 1.3, smoothstep(.55, .95, w.a)); nW = tilt(nW, vW, w.a, .16); shade = .8;`, { uBark: { value: p.bark }, uTint: { value: tint } });
-export const timber = (p: Pictures) => solid(/* glsl */ `
-  ${FRAME}
-  vec4 w = texture2D(uBark, q.yx * vec2(.9, .22)); diffuseColor.rgb = mix(vec3(.07, .05, .034), vec3(.15, .11, .075), w.a) * (.7 + .6 * texture2D(uNoise, q * .7).r);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .47, .42), v_mark);`, { uBark: { value: p.bark } }, {}, "attribute float mark;");
 export const boulder = (p: Pictures) => solid(/* glsl */ `
   vec3 one = texture2D(uNoise, vW.xz * .37).rgb; float g = dot(diffuseColor.rgb, vec3(.33));
   vec3 col = mix(diffuseColor.rgb, vec3(g) * vec3(.98, 1., 1.03), .55) * mix(.8, 1.3, one.r);
@@ -112,13 +104,12 @@ export const boulder = (p: Pictures) => solid(/* glsl */ `
   diffuseColor.rgb = col;`, {}, { map: p.stonesColour, normalMap: p.stonesNormal });
 
 // Lit windows: a warm room seen through old glass. uv is in metres on the wall
-export const panes = (top: number | null = null) => {
+export const panes = () => {
   const m = new ShaderMaterial({
-    side: 2, transparent: true, uniforms: { ...air, uTop: { value: top ?? 999 } },
+    side: 2, transparent: true, uniforms: { ...air },
     vertexShader: "varying vec3 vW, vNW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vNW = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vW, vNW; varying vec2 vUv; uniform float uTop; ${AIR}
+    fragmentShader: `varying vec3 vW, vNW; varying vec2 vUv; ${AIR}
       void main(){
-        if (vW.y > uTop) discard;
         vec2 q = vUv; float room = texture2D(uNoise, floor(vW.xz * .16) * .137).r;
         float shelf = smoothstep(.12, .2, fract(q.y / .52)), book = texture2D(uNoise, vec2(floor(q.x / .07) * .031, floor(q.y / .52) * .17)).g;
         float lamp = exp(-pow((q.y - 3.1) * .42, 2.)), up = smoothstep(9.5, 1.5, q.y);
@@ -134,15 +125,15 @@ export const panes = (top: number | null = null) => {
   return m;
 };
 // Paper lamps: brightest in the middle, deeper colour where the paper turns away
-export const paper = (top: { value: number } = { value: 999 }) => new ShaderMaterial({
-  uniforms: { ...air, uTop: top },
+export const paper = () => new ShaderMaterial({
+  uniforms: { ...air },
   vertexShader: `varying vec3 vW, vNW, vP; void main(){ vP = position; vec4 w = vec4(position, 1.); vec3 n = normal;
     #ifdef USE_INSTANCING
       w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
     #endif
     w = modelMatrix * w; vW = w.xyz; vNW = mat3(modelMatrix) * n; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `varying vec3 vW, vNW, vP; uniform float uTop; ${AIR}
-    void main(){ if (vP.y > uTop) discard; float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
+  fragmentShader: `varying vec3 vW, vNW, vP; ${AIR}
+    void main(){ float k = max(dot(normalize(vNW), normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vP.y * 4.) - .5));
       gl_FragColor = vec4(airAt(mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), k * k) * rib * (1. - .25 * vP.y), vW), 1.); }`,
 });
 

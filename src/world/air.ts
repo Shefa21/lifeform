@@ -1,7 +1,8 @@
 // Light and mist shared by every surface, so the whole valley sits in the same evening.
 import { Color, CustomBlending, DoubleSide, MeshLambertMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, Vector4, type IUniform, type Material, type Texture } from "three";
 
-export const LAMPS = 6;
+/** The last two are carried along: they light the ground around the place you are visiting. */
+export const LAMPS = 8;
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 export const air = {
@@ -43,6 +44,7 @@ vec3 lampLight(vec3 p, vec3 n, float thin){
   vec3 s = vec3(0.);
   if (p.z > -28. || p.z < -175.) return s;
   for (int i = 0; i < ${LAMPS}; i++) {
+    if (uLamp[i].y < -900.) continue;
     vec3 d = uLamp[i].xyz - p; float r = length(d), a = max(0., 1. - r / uLamp[i].w), k = dot(n, d) / max(r, .01);
     s += uLampCol[i] * a * a * mix(max(k * .8 + .2, 0.), abs(k) * .5 + .5, thin) / (1. + r * r * .05);
   }
@@ -66,7 +68,7 @@ vec3 airAt(vec3 c, vec3 p){
   vec3 hazeCol = mix(uHazeCool, uHazeWarm, glow), mistCol = hazeCol * 1.3 + .012;
   c = mix(hazeCol, c, exp(-haze));
   c = mix(mistCol, c, exp(-low - band - thick));
-  if (L > 38. && uCalm < .5) for (int i = 0; i < ${LAMPS}; i++) { // damp air glows around windows and lamps
+  if (L > 38. && uCalm < .5) for (int i = 0; i < ${LAMPS - 2}; i++) { // damp air glows around windows and lamps
     vec3 to = uLamp[i].xyz - cameraPosition; float t = dot(to, d); vec3 miss = to - d * min(t, L); float r2 = dot(miss, miss);
     c += uLampCol[i] * .017 * (.5 + n1) * uLamp[i].w * .06 / (1. + r2 * 34. / (uLamp[i].w * uLamp[i].w)) * smoothstep(-14., 6., L - t);
   }
@@ -86,27 +88,33 @@ vec3 tilt(vec3 n, vec3 p, float h, float k){ // bump from a height
 `;
 
 // A solid surface: receives real shadows, sky light, lamp light and mist.
-// \`surface\` is GLSL that may change: diffuseColor, nW (normal), shade (0..1 open sky), sunny (0..1 direct evening sun), wet (0..1)
+// \`surface\` is GLSL that may change: diffuseColor, nW (normal), shade (0..1 open sky), sunny (0..1 direct evening sun), wet (0..1), lit (light of its own).
+// If it reads vM, it is told where it is on the shape: vL in the shape's own frame, vS its size, and vM in metres along and across the face
 export function solid(surface: string, uniforms: Record<string, IUniform> = {}, extra: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}, attributes = "") {
   const m = new MeshLambertMaterial({ color: "#ffffff", ...extra });
   m.fog = false;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air, uniforms);
-    const varyings = "varying vec3 vW, vNW;\n" + attributes.replace(/attribute (\w+) (\w+);/g, "varying $1 v_$2;");
+    const own = surface.includes("vM"), varyings = "varying vec3 vW, vNW;\n" + (own ? "varying vec3 vL, vS; varying vec2 vM;\n" : "") + attributes.replace(/attribute (\w+) (\w+);/g, "varying $1 v_$2;");
     s.vertexShader = varyings + "\n" + attributes + "\n" + s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
       vec4 wp = vec4(transformed, 1.); vec3 wn = objectNormal;
       #ifdef USE_INSTANCING
         wp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn;
       #endif
       vW = (modelMatrix * wp).xyz; vNW = mat3(modelMatrix) * wn;
+      ${own ? `vL = position; vS = vec3(1.);
+      #ifdef USE_INSTANCING
+        vS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      #endif
+      vec3 side = abs(normal); vec2 face = side.y > .6 ? vS.xz : side.x > .6 ? vS.zy : vS.xy; vM = face.y > face.x ? uv.yx * face.yx : uv * face;` : ""}
       ${attributes.replace(/attribute \w+ (\w+);/g, "v_$1 = $1;")}`);
-    s.fragmentShader = varyings + "\n" + Object.entries(uniforms).map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec4"} ${k};`).join("\n") + AIR + s.fragmentShader
+    s.fragmentShader = varyings + "\n" + Object.entries(uniforms).map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec4"} ${k}${Array.isArray(u.value) ? `[${u.value.length}]` : ""};`).join("\n") + AIR + s.fragmentShader
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        vec3 nW = normalize((vec4(normal, 0.) * viewMatrix).xyz); float shade = 1., sunny = 0., wet = 0.;
+        vec3 nW = normalize((vec4(normal, 0.) * viewMatrix).xyz); float shade = 1., sunny = 0., wet = 0.; vec3 lit = vec3(0.);
         ${surface}
         normal = normalize((viewMatrix * vec4(nW, 0.)).xyz);`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
-        reflectedLight.directDiffuse *= shade;
+        reflectedLight.directDiffuse *= shade; reflectedLight.indirectDiffuse += lit;
         reflectedLight.indirectDiffuse += diffuseColor.rgb * (skyLight(nW) * shade + lampLight(vW, nW, 0.) + uSunCol * max(dot(nW, uSunDir), 0.) * sunny);
         if (wet > 0.) { vec3 e = normalize(vW - cameraPosition), r = reflect(e, nW); float f = .03 + .3 * pow(1. - max(dot(-e, nW), 0.), 4.);
           reflectedLight.indirectDiffuse += wet * f * shade * (skyLight(r) * 2.4 * smoothstep(-.05, .5, r.y) + uHazeWarm * .5 * pow(max(dot(r, uGlowDir), 0.), 4.)); }`)

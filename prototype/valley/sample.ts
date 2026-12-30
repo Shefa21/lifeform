@@ -36,7 +36,7 @@ export function sample(from: string, to: string, times = 1) {
 // Little fog here, so that the land can be judged
 const after = (n: number) => () => ({ ...sample("2027-01-01", new Date(Date.UTC(2027, 0, n)).toISOString().slice(0, 10)), fog: 0.06 });
 export const towns = {
-  day1: after(1), day7: after(7), day31: after(31), day180: after(180), day365: after(365), day545: after(545), day730: after(730),
+  day1: after(1), day4: after(4), day7: after(7), day12: after(12), day18: after(18), day24: after(24), day31: after(31), day180: after(180), day365: after(365), day545: after(545), day730: after(730),
   empty: () => build([], categories, {}, 0),
   one: () => { const c = categories[0]; return build([{ id: "one", date: "2027-01-01", text: "Read the first chapter", minutes: 40, categoryId: c.id, goal: null, piece: 0 }], categories, { library: 1 }, 0); },
   half: () => sample("2027-01-01", "2027-06-30"),

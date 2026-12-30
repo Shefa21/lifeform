@@ -12,9 +12,10 @@ import type { Travel } from "./travel";
 const PER = SHELF.rows * SHELF.across, CLOTH = ["#5a1f1c", "#23402f", "#1f2f4d", "#6b4a22", "#4a3324", "#7a5a2c", "#2b4c50", "#472338", "#8a6f45", "#2c2f35", "#70341f", "#4c5230"];
 const cloth = (piece: number) => new Color(CLOTH[(piece * 7 + Math.floor(piece / 5) * 3) % CLOTH.length]).multiplyScalar(0.85 + ((piece * 0.618) % 1) * 0.4);
 
-function room() {
+/** `begun`: only the first bookcase, while the hall is still being built. */
+function room(begun: boolean) {
   const wood = new Kit(), glow = new Kit(), brass = new Kit(), tall = SHELF.rows * SHELF.rise + 0.55, len = SHELF.across * SHELF.gap + 0.14;
-  for (let c = 0; c < SHELF.cases; c++) {
+  for (let c = 0; c < (begun ? 1 : SHELF.cases); c++) {
     const { caseX: x, side } = bookAt(c * PER), z = side * (1.93 + len / 2);
     wood.mark = 0;
     wood.box(0.04, tall, len, [x, 0.5 + tall / 2, z]);
@@ -24,6 +25,7 @@ function room() {
     // Plinth and a stepped cornice
     wood.box(0.92, 0.3, len + 0.12, [x, 0.65, z]).box(0.94, 0.1, len + 0.14, [x, 0.5 + tall, z]).box(1.04, 0.07, len + 0.24, [x, 0.58 + tall, z]);
   }
+  if (begun) return { wood: wood.done() };
   DESK.forEach(([x, , z], i) => {
     wood.mark = 0;
     wood.box(2.3, 0.06, 1.05, [x, 1.26, 0]).box(2.1, 0.1, 0.05, [x, 1.17, 0.42]).box(2.1, 0.1, 0.05, [x, 1.17, -0.42]);
@@ -147,18 +149,19 @@ function InHand({ entry, travel }: { entry: Entry; travel: Travel }) {
   );
 }
 
-export default function Inside({ travel, books, wall }: { travel: Travel; books: Entry[]; wall: Texture }) {
+export default function Inside({ travel, books, wall, begun }: { travel: Travel; books: Entry[]; wall: Texture; begun: boolean }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => travel.watch(redraw), [travel]);
-  const made = useMemo(() => ({ ...room(), ...{ lining: hallLining() }, floor: new PlaneGeometry(23.2, 9.7).rotateX(-Math.PI / 2) }), []);
-  const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(hand.uTop), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;", { uTop: hand.uTop }) }), [wall]);
-  useEffect(() => () => { [made.wood, made.glow, made.brass, made.leaf, made.lining.walls, made.lining.wood, made.floor].forEach((g) => g.dispose()); }, [made]);
+  const made = useMemo(() => ({ ...room(begun), lining: begun ? null : hallLining(), floor: begun ? null : new PlaneGeometry(23.2, 9.7).rotateX(-Math.PI / 2) }), [begun]);
+  const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;") }), [wall]);
+  useEffect(() => () => { [made.wood, made.glow, made.brass, made.leaf, made.lining?.walls, made.lining?.wood, made.floor].forEach((g) => g?.dispose()); }, [made]);
   const chosen = travel.place === "library" && travel.entry && travel.entry.piece !== null ? travel.entry : null;
   return (
     <group>
-      <mesh geometry={made.lining.walls} material={mats.wall} /><mesh geometry={made.lining.wood} material={mats.roof} />
-      <mesh geometry={made.floor} material={mats.floor} position={[0, 0.51, 0]} />
-      <mesh geometry={made.wood} material={mats.wood} /><mesh geometry={made.brass} material={mats.brass} /><mesh geometry={made.leaf} material={mats.leaf} /><mesh geometry={made.glow} material={mats.glow} />
+      {made.lining && <><mesh geometry={made.lining.walls} material={mats.wall} /><mesh geometry={made.lining.wood} material={mats.roof} /></>}
+      {made.floor && <mesh geometry={made.floor} material={mats.floor} position={[0, 0.51, 0]} />}
+      <mesh geometry={made.wood} material={mats.wood} />
+      {made.glow && <><mesh geometry={made.brass} material={mats.brass} /><mesh geometry={made.leaf} material={mats.leaf} /><mesh geometry={made.glow} material={mats.glow} /></>}
       <Books books={books} chosen={chosen?.id ?? null} />
       {chosen && <InHand key={chosen.id} entry={chosen} travel={travel} />}
     </group>

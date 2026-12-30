@@ -94,7 +94,7 @@ The log creates nature too:
 - Missed days add nothing. Nothing shrinks or dies because of them.
 - All 366 groves and 12 mountains have a fixed place from the start, so nothing moves later. In the second year each day's new tree stands beside the first one, and the months raise a higher range behind the first.
 
-The first entry in a category creates its place. Large buildings start as low walls and rise with their first entries. The category decides, never the text.
+The first entry in a category creates its place. Large buildings start as a building site and rise with their first entries: walls, then rafters, then the roof. Glass, lamps and furniture come only once there is a roof. The category decides, never the text.
 
 For a new category, the user picks from a few places with a preview, or joins an existing one. It can be changed later without losing entries. Adding, editing or deleting one entry changes only its own piece.
 

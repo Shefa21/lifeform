@@ -7,22 +7,24 @@ export const DESK: [number, number, number][] = [[-6.25, 1.72, 0.1], [2.08, 1.72
 const LIGHTS = [...HANGING.map((p) => [...p, 11]), ...DESK.map((p) => [...p, 1.5])];
 
 /** A soft light carried by whoever is looking at one book. In the hall's own metres. */
-export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** How high the walls stand so far. */ uTop: { value: 999 } };
+export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** 1 while there is no roof: daylight, and no lamps yet. */ uOpen: { value: 0 } };
 
 const LIGHT = /* glsl */ `
 const vec4 lights[${LIGHTS.length}] = vec4[](${LIGHTS.map((l) => `vec4(${l.map((v) => v.toFixed(3)).join()})`).join()});
-uniform float uTime, uHand; uniform sampler2D uNoise; uniform vec3 uEye;
+uniform float uTime, uHand, uOpen; uniform sampler2D uNoise; uniform vec3 uEye;
 // Lamps, a little light thrown back from floor and wood, and the blue of the windows
 vec3 lampsAt(vec3 p, vec3 n){
   vec3 c = mix(vec3(.12, .072, .04), vec3(.085, .064, .052), n.y * .5 + .5);
   c += vec3(.035, .05, .09) * max(n.z * -.6 + .4, 0.) * smoothstep(-5., 5., p.z);
-  for (int i = 0; i < ${LIGHTS.length}; i++) { vec3 d = lights[i].xyz - p; float r2 = dot(d, d), k = dot(n, d) / sqrt(r2);
+  if (uOpen > .5) c = mix(vec3(.17, .15, .14), vec3(.46, .46, .54), n.y * .5 + .5) + vec3(.2, .16, .13) * max(-n.x, 0.);
+  else for (int i = 0; i < ${LIGHTS.length}; i++) { vec3 d = lights[i].xyz - p; float r2 = dot(d, d), k = dot(n, d) / sqrt(r2);
     float flame = 1. + .035 * sin(uTime * (2.1 + float(i) * .37) + float(i) * 9.) * sin(uTime * 1.3 + float(i));
     c += vec3(1., .5, .2) * lights[i].w * flame * max(k * .82 + .18, 0.) / (1.2 + r2 * (i < 3 ? .8 : 2.6)); }
   if (uHand > 0.) { vec3 d = uEye + vec3(0., .35, 0.) - p; float r2 = dot(d, d); c += vec3(1., .66, .38) * 1.5 * uHand * max(dot(n, d) / sqrt(r2) * .8 + .2, 0.) / (.8 + r2 * 1.1); }
   return c;
 }
 vec3 shine(vec3 p, vec3 n, vec3 e, float hard){ // lamps seen in polished surfaces
+  if (uOpen > .5) return vec3(0.);
   vec3 c = vec3(0.), r = reflect(e, n);
   for (int i = 0; i < ${LIGHTS.length}; i++) { vec3 d = lights[i].xyz - p; float r2 = dot(d, d); c += vec3(1., .56, .26) * lights[i].w * pow(max(dot(r, d / sqrt(r2)), 0.), hard) / (1. + r2 * .25); }
   return c;
@@ -38,7 +40,7 @@ vec3 grain(vec2 q, vec3 dark, vec3 light){
 /** `surface` may change: col, n (normal), shade (0..1 how open the spot is), gloss, hard */
 export function indoor(surface: string, uniforms: Record<string, IUniform> = {}) {
   return new ShaderMaterial({
-    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uTop: { value: 999 }, ...uniforms },
+    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uOpen: hand.uOpen, ...uniforms },
     vertexShader: `varying vec3 vP, vN, vL, vS; varying vec2 vUv; varying float vMark; varying vec3 vE; attribute float mark;
       #ifdef USE_INSTANCING_COLOR
         varying vec3 vTint;
@@ -58,8 +60,7 @@ export function indoor(surface: string, uniforms: Record<string, IUniform> = {})
         const vec3 vTint = vec3(1.);
       #endif
       ${LIGHT} ${Object.entries(uniforms).map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec3"} ${k};`).join("\n")}
-      uniform float uTop;
-      void main(){ if (vP.y > uTop) discard; vec3 p = vP, n = normalize(vN), e = normalize(vP - vE); if (dot(n, e) > 0.) n = -n; vec3 col = vec3(.5); float shade = 1., gloss = 0., hard = 24.;
+      void main(){ vec3 p = vP, n = normalize(vN), e = normalize(vP - vE); if (dot(n, e) > 0.) n = -n; vec3 col = vec3(.5); float shade = 1., gloss = 0., hard = 24.;
         ${surface}
         vec3 c = col * lampsAt(p, n) * shade; if (gloss > 0.) c += gloss * shade * shine(p, n, e, hard) * (.25 + .75 * pow(1. - max(dot(-e, n), 0.), 3.));
         gl_FragColor = vec4(c, 1.); }`,
@@ -69,10 +70,10 @@ export function indoor(surface: string, uniforms: Record<string, IUniform> = {})
 export const stoneWall = (wall: Texture) => indoor(`
   vec2 q = abs(n.z) > .5 ? vP.xy : vP.zy; vec4 t = texture2D(uWall, q / 4.6); float g = dot(t.rgb, vec3(.33));
   col = mix(t.rgb, vec3(g) * vec3(1., .93, .83), .6) * 1.15 + .02; vec3 dx = dFdx(vP), dy = dFdy(vP); n = normalize(n - (dFdx(g) * normalize(dx + 1e-5) + dFdy(g) * normalize(dy + 1e-5)) * .8);
-  shade = mix(.55, 1., smoothstep(.5, 1.6, vP.y)) * mix(1., .5, smoothstep(6., 10., vP.y));`, { uWall: { value: wall }, uTop: hand.uTop });
+  shade = mix(.55, 1., smoothstep(.5, 1.6, vP.y)) * mix(1., .5, smoothstep(6., 10., vP.y));`, { uWall: { value: wall } });
 
 export const roofWood = () => indoor(`
-  vec2 q = abs(n.x) > .5 ? vP.zy : vec2(vP.x, vP.y + vP.z); col = grain(q, vec3(.035, .02, .011), vec3(.12, .072, .04)); float board = abs(fract(q.y / .24) - .5); col *= .55 + .45 * smoothstep(.0, .06, .5 - board); shade = .8;`, { uTop: hand.uTop });
+  vec2 q = abs(n.x) > .5 ? vP.zy : vec2(vP.x, vP.y + vP.z); col = grain(q, vec3(.035, .02, .011), vec3(.12, .072, .04)); float board = abs(fract(q.y / .24) - .5); col *= .55 + .45 * smoothstep(.0, .06, .5 - board); shade = .8;`);
 
 /** Shelves, tables, chairs. Fibres run along the longest side of each face. */
 export const furniture = () => indoor(`
