@@ -80,11 +80,20 @@ describe("suggestions", () => {
     expect(suggest("  walk ", past)?.minutes).toBe(20);
   });
   it("matches the start of a past text, and longer versions of one", () => {
-    expect(suggest("walk to", past)?.minutes).toBe(40);
-    expect(suggest("walk in the park", past)?.minutes).toBe(20);
+    expect(suggest("walk to", past)?.text).toBe("Walk to the river");
+    expect(suggest("walk in the park", past)?.text).toBe("Walk");
+    expect(suggest("walk to", past)?.category_id).toBe("c");
+  });
+  it("suggests minutes only when the text is the same", () => {
+    expect(suggest("Walk to", past)?.minutes).toBeNull();
+    expect(suggest("walk in the park", past)?.minutes).toBeNull();
+    expect(suggest("বাংলা বই", past)?.minutes).toBeNull();
+    expect(suggest("WALK  to the river", past)?.minutes).toBe(40);
+    expect(past[0].minutes).toBe(40);
   });
   it("works in Bangla", () => {
-    expect(suggest("বাংলা বই", past)?.minutes).toBe(30);
+    expect(suggest("বাংলা বই", past)?.text).toBe("বাংলা বই পড়া");
+    expect(suggest("বাংলা বই পড়া", past)?.minutes).toBe(30);
   });
   it("does not invent minutes or matches", () => {
     expect(suggest("Call Ma", past)?.minutes).toBeNull();
