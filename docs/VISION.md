@@ -85,7 +85,16 @@ My year as one real place: a deep mountain valley with a lake, seen from low on 
 | Rest | The lakeside, a floating lantern per entry |
 | Social media | Fog |
 
-The valley begins with no buildings: mountains, lake, grass and mist. The first entry in a category creates its place. The category decides, never the text.
+The valley begins as bare earth, still water, a few stones and a wide sky at first light. No trees, mountains, grass, flowers or buildings.
+
+The log creates nature too:
+- Each day with an entry, in any category, grows a small grove with one main tree. Grass and flowers spread around it. Tapping the tree shows that day.
+- Each month with an entry raises one mountain, taller with more logged days. Tapping it opens that month's Wrapped, once it is available.
+- Twelve full months look as rich as the full valley.
+- Missed days add nothing. Nothing shrinks or dies because of them.
+- All 366 groves and 12 mountains have a fixed place from the start, so nothing moves later. In the second year each day's new tree stands beside the first one, and the months raise a higher range behind the first.
+
+The first entry in a category creates its place. Large buildings start as low walls and rise with their first entries. The category decides, never the text.
 
 For a new category, the user picks from a few places with a preview, or joins an existing one. It can be changed later without losing entries. Adding, editing or deleting one entry changes only its own piece.
 

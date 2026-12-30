@@ -35,8 +35,9 @@ The flat landscape and the 2.5D town prototype were both dropped on December 30,
 
 1. One view, the library across the lake at dusk, in grey shapes (done)
 2. Materials, light, water and mist on that one view. Compare with the reference photos, list the five least realistic things and fix them, three times (done)
-3. The empty start, every place planned in grey, exploring, the library interior, and the fog (built on the branch `valley`, waiting for the user's OK. CURRENT for the world)
-4. Real materials for the other places, then showing a new piece after saving, light by local time, goals and Wrapped links. The database change is written but not applied
+3. Every place planned in grey, exploring, the library interior, and the fog (done, style approved)
+4. The empty start: a tree for each logged day, a mountain for each month (built on the branch `valley`, waiting for the user's OK. CURRENT for the world. See `WORLD-START.md`)
+5. Real materials for the other places, then showing a new piece after saving, light by local time, goals and Wrapped links. The database change is written but not applied
 
 Rules: separate branch, test database only, and no changes to the live log or its data.
 

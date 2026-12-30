@@ -48,8 +48,10 @@ Quiet every day, expressive at Wrapped. The log is a plain notebook. Wrapped is 
 **World**
 - A realistic 3D valley filling the screen, with little text. Not a map, a dollhouse or a city-building game
 - Seen from low on the shore: reeds and wet stones in front, the library in the middle, hazy peaks behind. Nothing centred
+- The empty valley is a beginning, not an unfinished page: warm first light that slowly becomes dusk over the first two months, and one line saying the first entry plants the first tree
 - Real-world scale, in metres. No rows of identical trees, rooms or windows
 - Realistic sky light, soft shadows, lake reflections broken by ripples, layered mist, and restrained glow from windows and lamps
+- Opening never freezes the page for more than about a quarter of a second on a laptop. Heavy sums run in the background
 - The valley loads only when World opens. Rooms load separately
 - High, medium and low quality, chosen automatically. Aim for 30 frames a second on a mid-range phone. Reduce reflections, grass and fog first
 - Drawn or scanned assets must be CC0. Each source and licence is listed in `docs/ASSETS.md`
