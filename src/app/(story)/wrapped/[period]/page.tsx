@@ -8,15 +8,18 @@ import { isOpen, parsePeriod } from "@/lib/periods";
 import { buildStory, wrappedSchema } from "@/lib/story";
 import { paintsFor } from "@/lib/story-colours";
 import { requireUser } from "@/lib/supabase";
+import { changesFor } from "@/lib/month-change";
 import { stageOf } from "@/lib/today";
+import { worldSchema } from "@/lib/world";
+import { goalsInWorld } from "@/lib/world-goals";
 
 export const metadata: Metadata = { title: "Wrapped" };
 
 export default async function StoryPage({ params }: PageProps<"/wrapped/[period]">) {
   const period = parsePeriod((await params).period);
-  const { supabase, timeZone, preview } = await requireUser();
+  const { supabase, timeZone, preview, worldOn } = await requireUser();
   if (!period) notFound();
-  const closed = !preview && !isOpen(period, localDate(new Date(), timeZone));
+  const today = localDate(new Date(), timeZone), closed = !preview && !isOpen(period, today);
   const wrapped = closed
     ? null
     : wrappedSchema.parse(
@@ -40,6 +43,10 @@ export default async function StoryPage({ params }: PageProps<"/wrapped/[period]
     );
   }
   // The cover shows the valley as grown as it was when this time ended
-  const { count } = await supabase.from("activities").select("id", { count: "exact", head: true }).lte("local_date", period.end);
-  return <Story stage={stageOf(count ?? 0)} hour={period.kind === "month" ? "evening" : "night"} screens={buildStory(period, wrapped)} paints={paintsFor(period)} title={period.title} />;
+  const [{ less, chosen, next }, journey, { count }] = await Promise.all([
+    changesFor(supabase, period, preview ? period.end : today),
+    worldOn ? supabase.rpc("world_data", { today: period.end }).then(must).then(async (data) => ({ data: (await goalsInWorld(supabase, worldSchema.parse(data))).data, start: period.start, end: period.end })) : undefined,
+    supabase.from("activities").select("id", { count: "exact", head: true }).lte("local_date", period.end),
+  ]);
+  return <Story journey={journey} next={next} stage={stageOf(count ?? 0)} hour={period.kind === "month" ? "evening" : "night"} screens={buildStory(period, wrapped, { less, chosen })} paints={paintsFor(period)} title={period.title} />;
 }

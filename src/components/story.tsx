@@ -3,29 +3,43 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Screen } from "@/lib/story";
+import { sentenceOf, type Screen } from "@/lib/story";
 import type { Paint } from "@/lib/story-colours";
 import { WIDE } from "@/lib/own-valley";
+import { NextChange, type NextChangeProps } from "./next-change";
+import { useStoryValley, type Journey } from "./story-valley";
 import { isBangla, longestWord, type Hour } from "@/lib/today";
 
 const HOLD_MS = 250;
+// Words over the valley: paper and lamp light, with the picture darkened just enough behind them
+const onValley: Paint = { ground: "#131B25", text: "#F7F1E5", mark: "#F4BD6E", name: "#F7F1E5" };
+const shades = {
+  light: "bg-linear-to-t from-black/75 via-black/10 via-45% to-black/15",
+  half: "bg-linear-to-t from-black/75 via-black/45 via-50% to-black/10",
+  full: "bg-linear-to-t from-black/70 via-black/60 via-70% to-black/15",
+};
+/** One piece is looked at. The words stay small and low, so that it can be seen. */
+const closeUp = (s: Screen) => !!s.about && ("entry" in s.about || "month" in s.about);
+const shadeOf = (s: Screen, written: boolean): keyof typeof shades => (s.kind === "bars" || s.kind === "changes" ? "full" : s.kind === "cover" || written || closeUp(s) ? "light" : "half");
 const seconds = (s: Screen) => (s.kind === "bars" ? 11 : s.kind === "goal" || s.kind === "changes" ? 9 : 6);
 
-type Props = { screens: Screen[]; paints: Paint[]; title: string; /** The valley behind the first and last screen. */ stage: string; hour: Hour };
+type Props = { screens: Screen[]; paints: Paint[]; title: string; /** The valley behind the first and last screen. */ stage: string; hour: Hour; /** Lets it travel through the valley. */ journey?: Journey; /** The question at the end of a month. */ next?: NextChangeProps };
 
-export function Story({ screens, paints, title, stage, hour }: Props) {
+export function Story({ screens, paints, title, stage, hour, journey, next }: Props) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const pressedAt = useRef<number | null>(null);
   const last = screens.length - 1;
   const screen = screens[index];
-  const paint = paints[index % paints.length];
+  const valley = useStoryValley(journey, screens, index);
+  const own = paints[index % paints.length], paint = valley.on ? { ...onValley, name: own.name } : own;
   const onWater = screen.kind === "cover" || screen.kind === "end";
   const go = (step: number) => setIndex((i) => Math.min(Math.max(i + step, 0), last));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" && (e.target as Element).closest?.("form")) return;
       if (e.key === "ArrowRight") setIndex((i) => Math.min(i + 1, last));
       else if (e.key === "ArrowLeft") setIndex((i) => Math.max(i - 1, 0));
       else if (e.key === "Escape") router.push("/wrapped");
@@ -41,10 +55,10 @@ export function Story({ screens, paints, title, stage, hour }: Props) {
       aria-label={`${title}, Wrapped`}
       className="fixed inset-0 flex touch-manipulation flex-col overflow-hidden transition-colors duration-500 select-none [-webkit-touch-callout:none]"
       data-hour={hour}
-      style={onWater ? undefined : { background: paint.ground, color: paint.text }}
+      style={onWater || valley.on ? undefined : { background: paint.ground, color: paint.text }}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
-        if (e.button !== 0 || (e.target as Element).closest("a, button")) return;
+        if (e.button !== 0 || (e.target as Element).closest("a, button, form")) return;
         pressedAt.current = e.timeStamp;
         setPaused(true);
       }}
@@ -61,6 +75,8 @@ export function Story({ screens, paints, title, stage, hour }: Props) {
       }}
     >
       {onWater ? <Valley stage={stage} hour={hour} /> : null}
+      {valley.scene}
+      {valley.on ? <span aria-hidden className={`absolute inset-0 transition-opacity duration-700 ${shades[shadeOf(screen, valley.written)]}`} /> : null}
       <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-6 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex gap-1" aria-hidden>
           {screens.map((s, i) => (
@@ -71,7 +87,7 @@ export function Story({ screens, paints, title, stage, hour }: Props) {
                 <span
                   key={index}
                   className="story-timer absolute inset-0 bg-current"
-                  style={{ animationDuration: `${seconds(s)}s`, animationPlayState: paused ? "paused" : "running" }}
+                  style={{ animationDuration: `${seconds(s)}s`, animationPlayState: paused || valley.wait ? "paused" : "running" }}
                   onAnimationEnd={() => go(1)}
                 />
               ) : null}
@@ -86,7 +102,8 @@ export function Story({ screens, paints, title, stage, hour }: Props) {
         </div>
 
         <div key={index} aria-live="polite" className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-          <ScreenView screen={screen} paint={paint} />
+          <ScreenView screen={screen} paint={paint} written={valley.written} small={valley.on && closeUp(screen)} more={!!next} />
+          {screen.kind === "end" && next ? <div className="story-rise pb-[max(3.5rem,env(safe-area-inset-bottom))]" style={{ animationDelay: "700ms" }}><NextChange key={`${next.chosen?.category_id}${next.chosen?.direction}`} {...next} /></div> : null}
         </div>
 
         <div className="absolute inset-x-6 bottom-2 flex justify-between opacity-0 focus-within:opacity-100">
@@ -119,7 +136,7 @@ function Valley({ stage, hour }: { stage: string; hour: Hour }) {
   );
 }
 
-function ScreenView({ screen: s, paint }: { screen: Screen; paint: Paint }) {
+function ScreenView({ screen: s, paint, written, small, more }: { small: boolean; screen: Screen; paint: Paint; /** The number stands in the valley, so here it is only part of the sentence. */ written: boolean; /** Something follows below. */ more: boolean }) {
   switch (s.kind) {
     case "cover":
       return (
@@ -129,10 +146,16 @@ function ScreenView({ screen: s, paint }: { screen: Screen; paint: Paint }) {
         </>
       );
     case "fact":
+      if (written) return (
+        <div className={low}>
+          <p className={`story-rise ${side}`} lang={lang(s.after ?? "")}>{sentenceOf(s)}</p>
+          {s.note ? <p className="story-rise pt-3 text-lg" style={{ animationDelay: "300ms" }}>{s.note}</p> : null}
+        </div>
+      );
       return (
         <div className={`${low} space-y-3`}>
           {s.before ? <p className={`story-rise ${around}`}>{s.before}</p> : null}
-          <p className={`story-rise ${huge}`} lang={lang(s.big)} style={{ ...big(s.big), animationDelay: "150ms" }}>{s.big}</p>
+          <p className={`story-rise ${huge}`} lang={lang(s.big)} style={{ ...(small ? fit(s.big, 13, 4) : big(s.big)), animationDelay: "150ms" }}>{s.big}</p>
           {s.after ? <p className={`story-rise ${around} line-clamp-5`} lang={lang(s.after)} style={{ animationDelay: "300ms" }}>{s.after}</p> : null}
           {s.note ? <p className="story-rise pt-4 text-lg" style={{ animationDelay: "450ms" }}>{s.note}</p> : null}
         </div>
@@ -201,7 +224,7 @@ function ScreenView({ screen: s, paint }: { screen: Screen; paint: Paint }) {
       return (
         <>
           <h2 className={`story-rise mt-auto ${huge}`} style={{ ...fit(s.title, 18, 7), color: paint.name }}>{s.title}</h2>
-          <ul className="mt-4 space-y-1 pb-[max(4.5rem,env(safe-area-inset-bottom))] text-xl">
+          <ul className={`mt-4 space-y-1 text-xl ${more ? "" : "pb-[max(4.5rem,env(safe-area-inset-bottom))]"}`}>
             {s.lines.map((line, i) => (
               <li key={line} className="story-rise" style={{ animationDelay: `${200 + i * 120}ms` }}>{line}</li>
             ))}

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { Euler, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, Color, type BufferGeometry, type Group, type InstancedMesh, type Material } from "three";
 import { arrival } from "./arrive";
 import { chosen, fires } from "./built";
+import { aloft } from "./lit";
 import { FIRES, GLOWS, GROWS, pieceShapes, shell, strake } from "./places";
 import { HULLS, PLAN, toWorld, type Part, type Shape } from "./plan";
 import { Kit, type V3 } from "./shapes";
@@ -107,12 +108,14 @@ export function Town({ town, paint, hide = [], lit }: { town: Built; paint: Pain
     }
     return { by, shine };
   }, [town, hide, lit]);
+  const shine = useRef<Group>(null);
+  useFrame(() => { if (shine.current) shine.current.visible = !aloft.value; });
   const boats = town.places.workshop?.pieces, [dark, bright] = useMemo(() => [boats?.filter((e) => !lit?.has(e.id)) ?? [], boats?.filter((e) => lit?.has(e.id)) ?? []], [boats, lit]);
   return (
     <group>
       {shells.map((s) => s.body && <mesh key={s.id} position={s.at} rotation={[0, s.turn!, 0]} geometry={s.body} material={paint.piece} castShadow receiveShadow />)}
-      {dark.length > 0 && <Boats pieces={dark} material={paint.piece} />}{bright.length > 0 && <Boats pieces={bright} material={paint.lit} />}
-      {([[parts.by, paint.piece, paint.grows], [parts.shine, paint.lit, paint.litGrows ?? paint.grows]] as const).map(([of, material, grows], i) => (Object.keys(of) as Shape[]).map((shape) => shape === "plant" || shape === "sapling" ? grows && <Growing key={shape + i} parts={of[shape]} kinds={grows[shape]} /> : <Pieces key={shape + i} parts={of[shape]} geometry={shapes[shape]} material={material} shadow={!GLOWS.includes(shape) && shape !== "cord"} />))}
+      {dark.length > 0 && <Boats pieces={dark} material={paint.piece} />}
+      {([[parts.by, paint.piece, paint.grows], [parts.shine, paint.lit, paint.litGrows ?? paint.grows]] as const).map(([of, material, grows], i) => <group key={i} ref={i ? shine : undefined}>{i > 0 && bright.length > 0 && <Boats pieces={bright} material={material} />}{(Object.keys(of) as Shape[]).map((shape) => shape === "plant" || shape === "sapling" ? grows && <Growing key={shape + i} parts={of[shape]} kinds={grows[shape]} /> : <Pieces key={shape + i} parts={of[shape]} geometry={shapes[shape]} material={material} shadow={!GLOWS.includes(shape) && shape !== "cord"} />)}</group>)}
     </group>
   );
 }

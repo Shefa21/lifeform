@@ -10,12 +10,15 @@ import {
   categoryWorldSchema,
   goalSchema,
   idSchema,
+  monthChangeSchema,
   timeZoneSchema,
   type ActivityInput,
   type CategoryWorld,
   type GoalInput,
+  type MonthChange,
 } from "@/lib/schemas";
 import { getSupabase, getUser } from "@/lib/supabase";
+import { WORLD_READY } from "@/lib/world-ready";
 
 type DbError = { code?: string; message: string };
 
@@ -124,6 +127,22 @@ export async function setCategoryWorld(id: string, input: CategoryWorld): Promis
   if (data.length === 0) return fail("That category was deleted.");
   refresh();
   redirect("/settings/categories");
+}
+
+/** The one change for a month. Null takes it back. */
+export async function saveMonthChange(month: string, input: MonthChange | null): Promise<Result> {
+  const parsed = monthChangeSchema.nullable().safeParse(input);
+  if (!WORLD_READY || !parsed.success || !isDate(month) || !month.endsWith("-01")) return fail("That choice isn't possible.");
+  const user = await getUser();
+  if (!user) return fail(SIGNED_OUT);
+  const supabase = await getSupabase();
+  const { error } = parsed.data
+    ? await supabase.from("month_changes").upsert({ user_id: user.id, month, ...parsed.data })
+    : await supabase.from("month_changes").delete().eq("month", month);
+  if (error?.code === FOREIGN_KEY) return fail("That category was deleted. Choose another one.");
+  if (error) return fail("That didn't save. Your choice is still here. Please try again.");
+  refresh();
+  return { ok: true };
 }
 
 export async function setWorldOn(on: boolean): Promise<Result> {

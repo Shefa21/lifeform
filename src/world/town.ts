@@ -81,7 +81,7 @@ const RISING: Partial<Record<PlaceId, [from: number, to: number, entries: number
 export function wallsOf(id: PlaceId, reach: number) { const r = RISING[id]; return !r || reach >= r[2] ? null : r[0] + (r[1] - r[0]) * ((reach - 1) / (r[2] - 1)); }
 
 /** From how many entries each place grows larger: wings, a second table, boards for more posters, more beds. */
-const STAGES: Partial<Record<PlaceId, number[]>> = { library: [1, 90, 220, 380], table: [1, 23], cinema: [1, 22, 43, 64, 85, 106], workshop: [1, 65, 129], garden: [1, 161], bridge: [1, 151] };
+const STAGES: Partial<Record<PlaceId, number[]>> = { library: [1, 90, 220, 380], table: [1, 23], cinema: [1, 22, 43, 64, 85, 106], workshop: [1, 65, 129], garden: [1, 161], bridge: [1, 168] };
 /** Which size a building has grown to. */
 export const stageOf = (id: PlaceId, reach: number) => (STAGES[id] ?? [1]).filter((from) => reach >= from).length;
 

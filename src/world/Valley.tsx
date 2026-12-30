@@ -10,6 +10,7 @@ import { BloomEffect, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, Blend
 import { air, foliage, key, LAMPS } from "./air";
 import { HOURS, passTime, setHour, turning, turnTo, type Hour, type Mood } from "./light";
 import type { Lit } from "./lit";
+import { Letters, type Words } from "./Letters";
 import { Shining } from "./Shining";
 import Explore from "./Explore";
 import { around, type Crowd, type Made, type Order } from "./make";
@@ -18,7 +19,7 @@ import { LIBRARY, LIFE, PLAN, TABLE, toLocal, toWorld } from "./plan";
 import { FIRES } from "./places";
 import { site } from "./site";
 import { crop, daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
-import { built, shining } from "./built";
+import { built, shining, written } from "./built";
 import { bark, boulder, clay, dome, greyLand, grown, greyWater, lake, land, masonry, panes, slate, type Pictures } from "./surfaces";
 import { FAN, height, readGround, type Pixels } from "./terrain";
 import { hand } from "./indoors";
@@ -232,7 +233,9 @@ const picture = (data: Uint8Array, w: number, h: number, mips: boolean) => { con
 
 // ---- What entries have built ----
 const Inside = lazy(() => import("./Inside"));
-function Places({ kit, make, town: whole, travel, grey, indoors, lit }: { lit: Lit | null; kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
+/** Wrapped leads the way: nobody else moves the camera, and pieces can form words. */
+export type Guide = { letters: Words | null; font: string };
+function Places({ kit, make, town: whole, travel, grey, indoors, lit, guide }: { lit: Lit | null; guide?: Guide; kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
   // The spot of a new piece stays empty until it has been set down
   const coming = useSyncExternalStore(travel.watch, () => travel.arriving?.id ?? null), town = useMemo(() => (coming ? without(whole, coming) : whole), [whole, coming]), gl = useThree((s) => s.gl);
   useEffect(() => { if (!coming) return; return () => { setTimeout(() => { gl.shadowMap.needsUpdate = true; }, 60); }; }, [coming, gl]); // its shadow, once it stands there
@@ -245,6 +248,8 @@ function Places({ kit, make, town: whole, travel, grey, indoors, lit }: { lit: L
   // Buildings rise from the ground with their first entries
   const walls = town.places.library ? wallsOf("library", town.places.library.reach) : null, rising = useMemo(() => (walls === null ? null : site("library", walls)), [walls]);
   useEffect(() => () => rising?.dispose(), [rising]);
+  const ink = useMemo(() => built(kit.pictures, false, written), [kit]);
+  useEffect(() => () => ink.dispose(), [ink]);
   const paint = useMemo<Paint>(() => {
     const some = (picked = false, lit = false) => (grey ? clay(picked || lit ? 0.7 : 0.42) : built(kit.pictures, picked, lit)), body = some(), leaf = foliage({ map: kit.pictures.foliage, thin: 0.75, sway: 0.2, lit: shining }), crop = foliage({ thin: 0.6, sway: 0.03, gloss: 0.06, lit: shining });
     return { piece: body, picked: some(true), lit: some(false, true), litGrows: { plant: make.crops.map((geometry) => [{ geometry, material: crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: leaf }, { geometry: t.wood, material: make.wood }]) }, grows: { plant: make.crops.map((geometry) => [{ geometry, material: make.crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: make.leaves }, { geometry: t.wood, material: make.wood }]) } };
@@ -261,7 +266,7 @@ function Places({ kit, make, town: whole, travel, grey, indoors, lit }: { lit: L
   }, [stage, table, grey, walls]);
   return (
     <group>
-      <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} lit={lit?.ids} />{lit && <Shining lit={lit} lamp={paint.lit} still={travel.still} />}</group>
+      <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} lit={lit?.ids} />{lit && <Shining lit={lit} lamp={paint.lit} still={travel.still} />}</group>{guide?.letters && <Letters words={guide.letters} travel={travel} material={ink} font={guide.font} />}
       <Chosen travel={travel} paint={paint} />
       <Arriving travel={travel} paint={paint} rising={!!travel.place && !!town.places[travel.place] && wallsOf(travel.place, town.places[travel.place]!.reach) !== null} />
       {(made || rising) && (
@@ -439,16 +444,16 @@ function Clock({ hour, travel }: { hour: Mood; travel: Travel }) {
   return null;
 }
 
-function Scene({ hour, lit, kit, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; portrait?: Portrait; kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Scene({ hour, lit, guide, kit, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; guide?: Guide; portrait?: Portrait; kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const size = useThree((s) => s.size), tall = size.width < size.height;
   // The first view shows a narrow slice on a phone and a wide one on a laptop. The rest is only drawn while travelling
   const made = useMade(kit, town, q, tall ? 0.46 : 0.86), gl = useThree((s) => s.gl), [shapes, setShapes] = useState<Shapes>(), [failed, setFailed] = useState<Error>();
   useEffect(() => { let on = true; shape(kit, gl).then((s) => on && setShapes(s), (e) => on && setFailed(e)); return () => { on = false; }; }, [kit, gl]);
   useMountains(kit, town, travel);
   if (failed) throw failed;
-  return made && shapes ? <Whole {...{ hour, lit, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }} /> : null;
+  return made && shapes ? <Whole {...{ hour, lit, guide, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }} /> : null;
 }
-function Whole({ hour, lit, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; portrait?: Portrait; kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Whole({ hour, lit, guide, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; guide?: Guide; portrait?: Portrait; kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const [away, setAway] = useState(false), grey = look === "grey", indoors = useIndoors(town);
   useState(() => setHour(hour)); // the right light from the first picture on
   const material = useMemo(() => (grey ? greyLand() : land(kit.pictures)), [kit, grey]);
@@ -468,8 +473,8 @@ function Whole({ hour, lit, kit, shapes, made, q, look, town, travel, portrait, 
         <Land made={made} material={material} away={away} />
         <Forest make={shapes.forest} made={made} grey={grey} town={town} travel={travel} near={q.near} /><Shore make={shapes.shore} made={made} q={q} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       </group>
-      <Places lit={lit} kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
-      <Explore town={town} travel={travel} lit={lit} onAway={setAway} /><Film q={q} hour={hour} travel={travel} portrait={portrait} onReady={onReady} onSlow={onSlow} />
+      <Places lit={lit} guide={guide} kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
+      <Explore town={town} travel={travel} lit={lit} hands={!guide} onAway={setAway} /><Film q={q} hour={hour} travel={travel} portrait={portrait} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );
 }
@@ -495,7 +500,7 @@ const guess = (): Tier => {
   return /intel|uhd|iris|radeon\(tm\) graphics|swiftshader|llvmpipe|basic render/i.test(name) ? "medium" : "high";
 };
 
-export default function Valley({ town, travel, hour, lit = null, portrait, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; hour: Mood; /** What is lit up, for a goal or in a Wrapped. */ lit?: Lit | null; portrait?: Portrait; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
+export default function Valley({ town, travel, hour, lit = null, guide, portrait, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; hour: Mood; /** What is lit up, for a goal or in a Wrapped. */ lit?: Lit | null; guide?: Guide; portrait?: Portrait; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
   const [failed, setFailed] = useState(() => !canDraw()), [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
   useEffect(() => { let on = true; let kept: Kit | undefined; load(base).then((k) => { if (on) setKit(kept = k); else k.shop.close(); }, () => on && setFailed(true)); return () => { on = false; kept?.shop.close(); }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
@@ -503,12 +508,12 @@ export default function Valley({ town, travel, hour, lit = null, portrait, base 
   const dpr = useSyncExternalStore(onResize, () => sharpness(q), () => 1);
   if (failed) throw new Error("The valley cannot be drawn here"); // whoever shows the World offers the list instead
   return (
-    <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} onCreated={(s) => {
+    <Canvas shadows="percentage" dpr={dpr} camera={{ near: 0.25, far: 9000, fov: 56, position: [0, 1.55, 0] }} gl={{ alpha: false, antialias: false, powerPreference: "high-performance", toneMapping: NoToneMapping }} onCreated={(s) => {
       s.gl.localClippingEnabled = true;
       // The browser can take the graphics away while the World is open, mostly on phones. Then the list is offered too
       s.gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true });
     }} style={{ touchAction: "none" }} aria-hidden>
-      {kit && <Scene hour={hour} lit={lit} kit={kit} q={q} look={look} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={slower} />}
+      {kit && <Scene hour={hour} lit={lit} guide={guide} kit={kit} q={q} look={look} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );
 }

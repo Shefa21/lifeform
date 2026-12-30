@@ -231,7 +231,7 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
           float full = vUv.y; // a blade seen from its edge does not shine
         #endif
         if (uGloss > 0.) col += full * full * uGloss * skyLight(reflect(e, n)) * pow(1. - max(dot(-e, n), 0.), 4.);
-        gl_FragColor = vec4(airAt(col, vW), a);
+        gl_FragColor = vec4(airAt(col, vW), uCut > .4 ? 1. : a); // without smoothing, a half-covered edge would let the page behind shine through as white specks
       }`,
   });
   m.alphaToCoverage = !!opts.map && !opts.capture;

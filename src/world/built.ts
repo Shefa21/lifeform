@@ -60,7 +60,7 @@ export function hewn(a: number, b: number, c: number, stuff: Stuff = "stone") {
 export const fires = { uFire: { value: [0, 1, 2, 3, 4, 5].map(() => new Vector4(0, -999, 0, 1)) } };
 
 const SURFACE = /* glsl */ `
-  int k = int(v_mark + .001); float lamps = max(uLamps, uLit), id = fract(fract(v_mark) * 1.1 + diffuseColor.r * 7.31), tone = diffuseColor.r;
+  int k = int(v_mark + .001); float lamps = max(uLamps, min(uLit, 1.)), id = fract(fract(v_mark) * 1.1 + diffuseColor.r * 7.31), tone = diffuseColor.r;
   vec3 T = abs(nW.y) > .97 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), nW)), B = cross(nW, T); vec2 f = vec2(dot(vW, T), dot(vW, B)), q = vM, at = vL.xy + .5;
   if (k == 0) { // round walls and arches: lay the picture flat in eighths of a turn, so it never smears
     float round8 = .7853982, yaw = floor((atan(nW.z, nW.x) + .13) / round8 + .5) * round8, lift = floor((asin(clamp(nW.y, -1., 1.)) + .05) / round8 + .5) * round8;
@@ -134,13 +134,13 @@ const SURFACE = /* glsl */ `
   } else if (k == 18) {
     col = vec3(.6, .5, .36); lit = vec3(1.25, .5, .14) * smoothstep(-.35, .5, vL.y) * .7 * lamps;
   } else if (k == 19) {
-    float face = max(dot(nW, normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vL.y * 4.) - .5)); col = vec3(.05) + vec3(.6, .6, .5) * (1. - lamps) * (1. - 1.3 * uNight * (1. - uLit)) * rib; lit = mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), face * face) * rib * (1. - .25 * vL.y) * lamps; // by day it is mostly paper
+    float face = max(dot(nW, normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vL.y * 4.) - .5)); col = vec3(.05) + vec3(.6, .6, .5) * (1. - lamps) * (1. - 1.3 * uNight * (1. - min(uLit, 1.))) * rib; lit = mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), face * face) * rib * (1. - .25 * vL.y) * lamps; // by day it is mostly paper
   } else {
     vec2 r = abs(vec2(q.x, q.y)); float band = step(.5, fract(q.x * 3.1)) * step(.3, fract(q.y * 6.)), dia = step(abs(fract(q.x * 1.6) - .5) + abs(fract(q.y * 1.9) - .5), .3); col = mix(vec3(.085, .027, .022), mix(vec3(.036, .045, .075), vec3(.36, .25, .13), band), dia) * (.7 + .5 * texture2D(uNoise, f * 5.).r);
   }
   for (int i = 0; i < 6; i++) { if (uFire[i].y < -900.) continue; vec3 d = uFire[i].xyz - vW; float r = length(d), a = max(0., 1. - r / uFire[i].w); lit += col * vec3(1., .52, .22) * 3.2 * mix(.3, 1., uLamps) * a * a * (max(dot(nW, d) / max(r, .01) * .75 + .25, 0.) + .35 * max(-nW.y, 0.)) / (1. + r * r * .12) * (1. + .05 * sin(uTime * 2.3 + float(i) * 4.)); }
   lit += col * skyLight(vec3(0., 1., 0.)) * (.45 * max(-nW.y, 0.) + .16 * (1. - abs(nW.y))); // light thrown back from the floor
-  if (k != 14 && k != 13 && k != 15 && k != 19) lit += col * vec3(2.3, 1.45, .7) * uLit;
+  if (k != 14 && k != 13 && k != 15 && k != 19) lit += col * vec3(2.3, 1.45, .7) * min(uLit, 1.) + mix(pow(col / max(max(col.r, max(col.g, col.b)), .01), vec3(1.25)), vec3(1., .8, .55), .32) * .72 * max(uLit - 1., 0.); // above 1: strokes of a word, which must be readable against anything
   if (k != 14 && k != 13 && k != 19) { col *= 1. + .5 * uPick; lit += col * vec3(1.1, .78, .5) * uPick; }
   if (!gl_FrontFacing) { nW = vec3(0., 1., 0.); wet = 0.; lit = vec3(0.); col = vec3(.3, .27, .235) * (.7 + .6 * texture2D(uNoise, vW.xz * .4).r); }
   diffuseColor.rgb = col;`;
@@ -150,5 +150,7 @@ export const chosen = { value: 1 };
 /** `picked`: the piece you are looking at, a little warmer and brighter than the rest. */
 /** How far the lights of a goal have come up: 0 to 1. */
 export const shining = { value: 1 };
+/** For pieces that form words. */
+export const written = { value: 1.4 };
 /** `lit`: a piece that is lit up for a goal. Everything else has its lamps turned down. */
-export const built = (p: Pictures, picked = false, lit = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: picked ? chosen : { value: 0 }, uLit: lit ? shining : { value: 0 }, uFire: fires.uFire }, {}, "attribute float mark;");
+export const built = (p: Pictures, picked = false, lit: boolean | { value: number } = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: picked ? chosen : { value: 0 }, uLit: lit === true ? shining : lit || { value: 0 }, uFire: fires.uFire }, {}, "attribute float mark;");

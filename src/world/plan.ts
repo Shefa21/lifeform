@@ -73,15 +73,20 @@ export const ARCHES = (() => {
   let x = -21.5 + pier;
   return widths.map((w) => { const span = (free * w) / sum, a = { mid: x + span / 2, half: span / 2, top: BRIDGE.deck(x + span / 2) - 1.15 }; x += span + pier; return a; });
 })();
+/** Each stone: [middle x, middle y, width]. Every course fills its pier from side to side, with the joints of one course over the stones of the last, so that nothing ever rests on air. */
 export const STONES: V3[] = (() => {
-  const list: { p: V3; order: number }[] = [], W = 1.5, H = 0.93;
-  for (let j = 0; j < 11; j++) for (let i = -18; i <= 18; i++) {
-    const x = (i + (j % 2) / 2) * W, y = -0.35 + j * H, a = ARCHES.find((q) => Math.abs(x - q.mid) < q.half + W * 0.36);
-    if (y + H * 0.4 > BRIDGE.deck(x)) continue;
-    if (a && (y < 0.9 || Math.pow((x - a.mid) / a.half, 2) + Math.pow((y - 0.9) / (a.top - 0.9), 2) < 1.04)) continue;
-    list.push({ p: [x, y, 0], order: j * 100 + Math.abs(i) });
+  const list: V3[] = [], W = 1.5, H = 0.93;
+  for (let j = 0; j < 11; j++) {
+    const y = -0.35 + j * H, high = (y + H * 0.4 - 6.2) / 3.3, end = high > 1 ? 0 : Math.min(27.75, high < -1 ? 27.75 : (Math.acos(high) / Math.PI) * 43);
+    let from = -end;
+    const gaps = ARCHES.map((a) => { const up = Math.max(0, (y - 0.9) / (a.top - 0.9)), half = a.half * Math.sqrt(Math.max(0, 1.04 - up * up)); return [a.mid - half, a.mid + half]; }).filter(([l, r]) => r > l);
+    for (const [l, r] of [...gaps, [end, end]]) {
+      const wide = Math.min(l, end) - from, n = Math.round(wide / W), first = n > 1 && j % 2 ? 0.5 : 0;
+      if (wide > 0.7) for (let i = 0, k = Math.max(1, n), at = from, one = wide / k; i < k + first * 2; i++) { const w = first && (i === 0 || i === k) ? one / 2 : one; list.push([at + w / 2, y, w - 0.08]); at += w; }
+      from = Math.max(from, r);
+    }
   }
-  return list.sort((a, b) => a.order - b.order).map((q) => q.p);
+  return list.map((p, i) => ({ p, i })).sort((a, b) => a.p[1] - b.p[1] || Math.abs(a.p[0]) - Math.abs(b.p[0]) || a.i - b.i).map((q) => q.p);
 })();
 
 // ---- Seats: two long tables, then stools under the trees ----
@@ -144,8 +149,8 @@ export const PLAN: Record<PlaceId, Place> = {
     pose: { eye: [-7, 4.2, -153], look: bridge([-1, 4.4, 0]) }, via: [[5, 3.6, -58], [-9, 4.6, -112]], walls: [],
     spot: (n, size) => {
       const rows = STONES.length, over = n - rows, side = over % 2 ? 1 : -1, x = -25.5 + (Math.floor(over / 2) % 46) * 1.14, layer = Math.floor(over / 92);
-      const p: V3 = over < 0 ? STONES[n] : [x, BRIDGE.deck(x) + 0.3 + layer * 0.5, side * 2.05];
-      return { focus: bridge([p[0], p[1], 2.2]), eye: bridge([p[0] * 0.97, Math.max(1.4, p[1] + 0.5), 7.6]), parts: [{ shape: "block", p: bridge(p), s: over < 0 ? [1.42, 0.87, lerp(3.4, 4.5, size)] : [1.08, 0.46, lerp(0.28, 0.5, size)], turn: BRIDGE.turn }] };
+      const p: V3 = over < 0 ? [STONES[n][0], STONES[n][1], 0] : [x, BRIDGE.deck(x) + 0.3 + layer * 0.5, side * 2.05];
+      return { focus: bridge([p[0], p[1], 2.2]), eye: bridge([p[0] * 0.97, Math.max(1.4, p[1] + 0.5), 7.6]), parts: [{ shape: "block", p: bridge(p), s: over < 0 ? [STONES[n][2], 0.87, lerp(3.4, 4.5, size)] : [1.08, 0.46, lerp(0.28, 0.5, size)], turn: BRIDGE.turn }] };
     },
   }),
   workshop: place(shop.at, shop.turn, {

@@ -5,7 +5,10 @@ import type { Look, Tier } from "../../src/world/Valley";
 import { HOURS, setHour, type Hour } from "../../src/world/light";
 import { develop, pack, STILLS, type Shape } from "../../src/world/still";
 import World from "../../src/world/World";
-import { goalsOf, saved, towns, WORDS } from "./sample";
+import type { About, Screen } from "../../src/lib/story";
+import { haltFor } from "../../src/world/journey";
+import Through from "../../src/world/Through";
+import { categories, goalsOf, saved, towns, WORDS } from "./sample";
 
 // The address after # picks what to show, for example #half,grey,low
 const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
@@ -29,9 +32,27 @@ function Page() {
     </>
   );
 }
+/** #wrapped shows how Wrapped moves through the valley. In the app these numbers come from the database. */
+const Demo = () => {
+  const [index, go] = useState(0), [there, arrive] = useState(false), [town] = useState(() => towns.day365()), [halts] = useState(() => screens.map((x) => haltFor(x, town, categories, { start: "2027-12-01", end: "2027-12-31" }))), s = screens[index];
+  return (
+    <>
+      <div style={{ position: "fixed", inset: 0 }}><Through town={town} halts={halts} index={index} base="./world/" tier={tier} font="Arial Black, sans-serif" onReady={() => { document.documentElement.dataset.ready = "1"; }} onArrive={arrive} onTravel={expose} /></div>
+      <button className="note" style={{ border: 0, textAlign: "left" }} onClick={() => go((index + 1) % screens.length)}>{index + 1}. {s.kind === "fact" ? [s.before, s.big, s.after].join(" ") : s.kind} {there ? "" : "…"}</button>
+    </>
+  );
+};
+const fact = (about: About, before: string, big: string, after = ""): Screen => ({ kind: "fact", about, before, big, after });
+const screens: Screen[] = [
+  { kind: "cover", title: "December 2027", line: "You logged on 31 days." }, { kind: "fact", before: "You logged", big: "131 hours" },
+  fact({ category: "Studying" }, "You spent", "26 hours 5 minutes", "studying"), fact({ category: "Friends" }, "You spent", "14 hours", "with friends"), fact({ category: "Rest" }, "You spent", "6 hours 20 minutes", "resting"),
+  fact({ category: "Work" }, "You spent", "58 hours", "working"), fact({ category: "Walking" }, "You walked for", "320 minutes"), fact({ category: "Family" }, "You spent", "9 hours", "with family"),
+  fact({ category: "Social media", less: true }, "Social media took", "22 hours", "6 hours more than in November"), fact({ goal: "Pass the biology exam" }, "", "12 hours", "went toward Pass the biology exam"), fact({ month: "2027-12" }, "The month with the most time logged was", "December"),
+  { kind: "end", title: "That was December", lines: [] },
+];
 const root = document.getElementById("root")!;
 // Let the first words paint before the heavy work starts
-requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError: () => setTimeout(() => { root.innerHTML = '<p class="note">This browser stopped drawing in 3D. Reload the page to try again. In the app, the list version is offered here.</p>'; }) }).render(<Page />), 30));
+requestAnimationFrame(() => setTimeout(() => createRoot(root, { onUncaughtError: () => setTimeout(() => { root.innerHTML = '<p class="note">This browser stopped drawing in 3D. Reload the page to try again. In the app, the list version is offered here.</p>'; }) }).render(words.includes("wrapped") ? <Demo /> : <Page />), 30));
 
 // For testing: draws n frames back to back and waits for the graphics chip each time. Works even in a hidden tab
 const canvas = () => document.querySelector("canvas")!;
@@ -59,6 +80,8 @@ Object.assign(window, {
   stage: () => _roots.get(canvas())!.store.getState(),
   /** Moves time on by hand, as if `seconds` had passed */
   pass(seconds: number) { const t = (window as unknown as { travel: { step: (dt: number) => void } }).travel; for (let k = 0; k < seconds; k += 0.05) t.step(0.05); advance(performance.now()); advance(performance.now()); },
+  /** Lets real time pass, one finished frame after another, also in a hidden tab */
+  async run(seconds: number) { const gl = canvas().getContext("webgl2")!, px = new Uint8Array(4), end = performance.now() + seconds * 1000; while (performance.now() < end) { advance(performance.now()); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await wait(12); } },
   /** Small pictures of many moments on one sheet. Each step is a name and something to do first */
   async sheet(steps: [string, () => void, number?][], columns = 4, width = 320) {
     const c = canvas(), h = Math.round((width * c.height) / c.width), out = document.createElement("canvas"), x = out.getContext("2d")!;

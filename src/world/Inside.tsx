@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, type Group, type InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, Vector2, Vector3 } from "three";
 import { bookCloth, DESK, floorBoards, furniture, hand, HANGING, indoor, roofWood, stoneWall } from "./indoors";
 import { shining } from "./built";
+import { aloft } from "./lit";
 import { clothOf } from "./objects";
 import { bookAt, LIBRARY, PLAN, SHELF, toLocal } from "./plan";
 import { hallLining, Kit } from "./shapes";
@@ -159,6 +160,8 @@ export default function Inside({ travel, books, wall, begun, lit }: { travel: Tr
   const made = useMemo(() => ({ ...room(begun), lining: begun ? null : hallLining(), floor: begun ? null : new PlaneGeometry(23.2, 9.7).rotateX(-Math.PI / 2) }), [begun]);
   const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;") }), [wall]);
   useEffect(() => () => { [made.wood, made.glow, made.brass, made.leaf, made.lining?.walls, made.lining?.wood, made.floor].forEach((g) => g?.dispose()); }, [made]);
+  const shine = useRef<Group>(null);
+  useFrame(() => { if (shine.current) shine.current.visible = !aloft.value; });
   const [dark, bright] = useMemo(() => [books.filter((e) => !lit?.has(e.id)), books.filter((e) => lit?.has(e.id))], [books, lit]);
   const chosen = travel.place === "library" && travel.entry && travel.entry.piece !== null ? travel.entry : null;
   return (
@@ -168,7 +171,7 @@ export default function Inside({ travel, books, wall, begun, lit }: { travel: Tr
       <mesh geometry={made.wood} material={mats.wood} />
       {made.glow && <><mesh geometry={made.brass} material={mats.brass} /><mesh geometry={made.leaf} material={mats.leaf} /><mesh geometry={made.glow} material={mats.glow} /></>}
       <Books books={dark} chosen={chosen?.id ?? null} />
-      {bright.length > 0 && <Books books={bright} chosen={chosen?.id ?? null} lit />}
+      <group ref={shine}>{bright.length > 0 && <Books books={bright} chosen={chosen?.id ?? null} lit />}</group>
       {chosen && <InHand key={chosen.id} entry={chosen} travel={travel} />}
     </group>
   );

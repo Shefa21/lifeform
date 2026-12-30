@@ -15,7 +15,7 @@ const ZOOMS = { tall: [56, 70, 68, 60], wide: [42, 44, 50, 42] };
 // How far you can look around at each stop: sideways and up or down
 const REACH: Record<string, [number, number]> = { valley: [0.62, 0.16], place: [0.8, 0.35], inside: [1.25, 0.5], piece: [0.3, 0.25], day: [0.7, 0.3], month: [0.6, 0.2] };
 
-export default function Explore({ town, travel, lit, onAway }: { town: Town; travel: Travel; lit: Lit | null; onAway: (away: boolean) => void }) {
+export default function Explore({ town, travel, lit, hands = true, onAway }: { /** Off while Wrapped leads the way. */ hands?: boolean; town: Town; travel: Travel; lit: Lit | null; onAway: (away: boolean) => void }) {
   const { gl, size, invalidate, camera } = useThree();
   const look = useRef({ x: 0, y: 0, tx: 0, ty: 0, away: false, slow: false });
 
@@ -130,18 +130,19 @@ export default function Explore({ town, travel, lit, onAway }: { town: Town; tra
       invalidate();
     };
     const stopTouch = (e: Event) => e.preventDefault(); // keeps the phone from zooming the page instead
+    travel.setHome(tall ? HOME_TALL : HOME_WIDE);
+    if (!hands) return;
     pointer(el, "grab");
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("gesturestart", stopTouch); addEventListener("keydown", press);
-    travel.setHome(tall ? HOME_TALL : HOME_WIDE);
     return () => { clearTimeout(resting); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("wheel", wheel); el.removeEventListener("gesturestart", stopTouch); removeEventListener("keydown", press); };
-  }, [gl, size, invalidate, camera, travel, town]);
+  }, [gl, size, invalidate, camera, travel, town, hands]);
 
   // Looking around starts afresh at every stop
-  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop + travel.place + travel.look?.date + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; look.current.slow = false; } }); }, [travel]);
+  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop === "valley" ? "valley" : travel.stop + travel.place + travel.look?.date + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; look.current.slow = false; } }); }, [travel]);
 
-  // When a goal lights up, turn to where most of it is
+  // When a goal lights up, turn to where most of it is, and back when its lights go out, unless the visitor has turned since
   const tall = size.width < size.height, half = Math.atan(Math.tan((ZOOMS[tall ? "tall" : "wide"][0] * Math.PI) / 360) * (size.width / size.height));
-  useEffect(() => { const l = look.current; if (!lit || travel.stop !== "valley" || travel.pose) return; l.tx = toward(lit, tall ? HOME_TALL.yaw : HOME_WIDE.yaw, half, REACH.valley[0]); l.ty = 0; l.slow = true; invalidate(); }, [lit, travel, half, tall, invalidate]);
+  useEffect(() => { const l = look.current; if (travel.stop !== "valley" || travel.pose || (!lit && !l.slow)) return; l.tx = !lit ? 0 : toward(lit, tall ? HOME_TALL.yaw : HOME_WIDE.yaw, half, REACH.valley[0]); l.ty = 0; l.slow = true; invalidate(); }, [lit, travel, half, tall, invalidate]);
 
   useFrame((state, dt) => {
     const cam = state.camera as PerspectiveCamera, l = look.current, ease = travel.still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * (l.slow ? 1.6 : 8)), at = travel.step(dt);

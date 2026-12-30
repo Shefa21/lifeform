@@ -16,10 +16,11 @@ beforeAll(async () => {
       .select("id")
       .single()
   ).data!.id;
+  expect((await b.db.from("month_changes").insert({ month: "2027-02-01", category_id: b.category("Reading"), direction: "more" })).error).toBeNull();
 });
 afterAll(deleteUsers);
 
-const tables = ["profiles", "categories", "goals", "goal_changes", "activities", "world_places", "world_pieces"] as const;
+const tables = ["profiles", "categories", "goals", "goal_changes", "activities", "world_places", "world_pieces", "month_changes"] as const;
 
 describe("user A and user B", () => {
   it.each(tables)("%s: B has rows, and A sees none of them", async (table) => {
@@ -70,6 +71,15 @@ describe("user A and user B", () => {
   it("A cannot give away a row", async () => {
     const { data } = await a.db.from("categories").insert({ name: "Mine" }).select("id").single();
     expect((await a.db.from("categories").update({ user_id: b.id }).eq("id", data!.id)).error).not.toBeNull();
+  });
+
+  it("A cannot change, remove or add B's choice for a month, nor choose B's category", async () => {
+    const row = { month: "2027-02-01", direction: "less" };
+    expect((await a.db.from("month_changes").update({ direction: "less" }).eq("user_id", b.id).select()).data).toEqual([]);
+    await a.db.from("month_changes").delete().eq("user_id", b.id);
+    expect((await a.db.from("month_changes").upsert({ ...row, user_id: b.id, category_id: b.category("Work") })).error).not.toBeNull();
+    expect((await a.db.from("month_changes").insert({ ...row, category_id: b.category("Work") })).error?.code).toBe("23503");
+    expect((await b.db.from("month_changes").select("direction")).data).toEqual([{ direction: "more" }]);
   });
 
   it("goal history cannot be written by hand", async () => {

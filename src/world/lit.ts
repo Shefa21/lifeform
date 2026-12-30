@@ -55,3 +55,6 @@ export function toward(lit: Lit, home: number, half: number, reach: number): num
   }
   return Math.abs(best) < 1e-6 ? 0 : best;
 }
+
+/** True while the lit pieces of a place are in the air as words. Their own spots are empty then. */
+export const aloft = { value: false };

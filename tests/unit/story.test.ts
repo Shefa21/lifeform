@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePeriod } from "@/lib/periods";
-import { buildStory, categoryFact, type Screen, type Wrapped } from "@/lib/story";
+import { buildStory, categoryFact, sentenceOf, type Screen, type Wrapped } from "@/lib/story";
 import { monthCombinations, paints } from "@/lib/story-colours";
 
 const empty: Wrapped = {
@@ -55,7 +55,31 @@ describe("Wrapped screens", () => {
     };
     const screens = buildStory(parsePeriod("2027-h1")!, w);
     expect(screens.filter((s) => s.kind === "bars").map((s) => s.title)).toEqual(["Month by month", "Reading, month by month"]);
-    expect(screens.find((s) => s.kind === "goal")).toEqual({ kind: "goal", name: "Swim", then: "Can float", now: "Let go. Nothing logged in this time.", target: null });
+    expect(screens.find((s) => s.kind === "goal")).toEqual({ kind: "goal", name: "Swim", then: "Can float", now: "Let go. Nothing logged in this time.", target: null, about: { goal: "1" } });
+  });
+  const fog: Wrapped = {
+    ...empty, activities: 9, days: 5, minutes: 1560, without_minutes: 1, top_category: "Social media",
+    categories: [{ name: "Social media", minutes: 1320, times: 5, without_minutes: 1 }, { name: "Reading", minutes: 240, times: 4, without_minutes: 0 }],
+    previous: { activities: 4, minutes: 1200, change: 360, categories: [{ name: "Social media", minutes: 1320, previous_minutes: 960, change: 360 }] },
+  };
+  it("says fog directly", () => {
+    const screens = buildStory(month, fog, { less: ["Social media"] });
+    expect(screens.slice(2, 4).map(say)).toEqual(["You spent 4 hours reading", "Social media took 22 hours 6 hours more than in December"]);
+    expect(screens[3]).toMatchObject({ about: { category: "Social media", less: true }, note: "And once without minutes." });
+  });
+  it("makes one sentence of a fact", () => {
+    expect(sentenceOf({ before: "You spent", big: "14 hours", after: "studying" })).toBe("You spent 14 hours studying");
+    expect(sentenceOf({ before: "Social media took", big: "22 hours", after: "6 hours more than in January" })).toBe("Social media took 22 hours, 6 hours more than in January");
+  });
+  it("opens with what really happened to the chosen change, once", () => {
+    const first = (category: string, direction: "more" | "less", w = fog) => buildStory(month, w, { less: ["Social media"], chosen: { category, direction } }).map(say);
+    const less = first("Social media", "less");
+    expect(less[1]).toBe("You chose less Social media. You logged 22 hours 6 hours more than in December");
+    expect(less.filter((s) => s.includes("Social media"))).toHaveLength(1);
+    expect(first("Reading", "more")[1]).toBe("You chose more Reading. You logged 4 hours the same as in December");
+    expect(first("Walking", "more")[1]).toBe("You chose more Walking. You logged none in January");
+    expect(first("Family", "more", empty)[1]).toBe("You chose more Family. You logged it once");
+    expect(first("Reading", "more", { ...fog, previous: null })[1]).toBe("You chose more Reading. You logged 4 hours");
   });
 });
 

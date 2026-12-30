@@ -60,6 +60,15 @@ export class Travel {
     const e = this.pieces(place).find((x) => x.id === id)!, begin = () => { this.go(place); this.open(e); if (carried && !this.still) { this.arriving = e; this.came = 0; } this.tell(); };
     if (this.s < 0.03) begin(); else { this.target = 0; this.then = begin; this.tell(); }
   }
+  /** For Wrapped: all the way to where something can be seen, in one go. Null is the whole valley. */
+  tour(to: Aim | null, entry?: Entry) {
+    if (!to || !this.has(to)) { this.whole(); return; }
+    const begin = () => { this.set(to); if (typeof to === "string" && entry) { this.entry = entry; this.lay(); } this.target = this.last; if (typeof to === "string" && !entry) this.target = this.base(to); this.tell(); };
+    this.settle();
+    if (this.s < 0.03) { this.then = null; begin(); }
+    else if (same(this.place ?? this.look, to) && this.entry?.id === entry?.id) { this.then = null; this.target = typeof to !== "string" ? 1 : entry ? this.last : this.base(to); this.tell(); }
+    else { this.target = 0; this.then = begin; this.tell(); }
+  }
   /** Whoever goes on before the piece is down finds it in its place. */
   private settle() { this.arriving = this.shelved = null; this.came = 0; }
 

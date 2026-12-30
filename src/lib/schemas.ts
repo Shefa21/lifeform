@@ -44,6 +44,10 @@ export type GoalInput = z.input<typeof goalSchema>;
 export const categoryNameSchema = z.string().trim().min(1, "Give the category a name.").max(40, "Keep the name under 40 characters.");
 export const idSchema = z.uuid();
 
+/** One change for a month, chosen at the end of the Wrapped before it. */
+export const monthChangeSchema = z.object({ category_id: idSchema, direction: z.enum(["more", "less"]) });
+export type MonthChange = z.infer<typeof monthChangeSchema>;
+
 export const categoryWorldSchema = z.object({
   place: z.enum(PLACE_IDS).nullable(),
   kind: z.enum(["more", "less", "notice"]),

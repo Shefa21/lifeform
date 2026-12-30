@@ -1,11 +1,11 @@
 // The lights of a goal: a soft glow in the air around each piece, and lamps in the trees of entries that have no place.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, type Material } from "three";
+import { AdditiveBlending, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, type Group, type Material } from "three";
 import { air } from "./air";
 import { Pieces } from "./Buildings";
 import { shining } from "./built";
-import type { Lit } from "./lit";
+import { aloft, type Lit } from "./lit";
 import { pieceShapes } from "./places";
 
 const softly = () => new ShaderMaterial({
@@ -38,5 +38,8 @@ export function Shining({ lit, lamp, still }: { lit: Lit; lamp: Material; still:
     shining.value = up.current * up.current * (3 - 2 * up.current); air.uHall.value = lit.hall ? shining.value : 0;
   });
   const lamps = useMemo(() => lit.lamps.map((part) => ({ part, tint: 1 })), [lit]);
-  return <><primitive object={mesh} />{lamps.length ? <Pieces parts={lamps} geometry={shapes.lamp} material={lamp} shadow={false} /> : null}</>;
+  // No light where a piece has flown away
+  const glows = useRef<Group>(null);
+  useFrame(() => { if (glows.current) glows.current.visible = !aloft.value; });
+  return <><group ref={glows}><primitive object={mesh} /></group>{lamps.length ? <Pieces parts={lamps} geometry={shapes.lamp} material={lamp} shadow={false} /> : null}</>;
 }
