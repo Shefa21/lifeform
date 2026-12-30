@@ -16,7 +16,7 @@ Each activity has:
 
 Between midnight and 4 AM, Add asks "Today or yesterday?" before saving.
 
-The app suggests the category, minutes and goal from the last similar activity. The user can always change them.
+The app suggests the category and goal from the last similar activity, and minutes only when the text is the same. The user can always change them.
 
 Each activity has one category, so time is never counted twice. A walk with a friend is either Walking or Friends, whichever the user chooses.
 
