@@ -7,7 +7,7 @@ import {
   RepeatWrapping, Scene as World, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4, WebGLRenderTarget, type Camera, type DirectionalLight, type Group, type Material, type WebGLRenderer,
 } from "three";
 import { BloomEffect, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
-import { air, dawnOf, foliage, key, LAMPS, setDawn } from "./air";
+import { air, dawnOf, foliage, key, LAMPS, setDawn, setHour, type Hour } from "./air";
 import Explore from "./Explore";
 import { around, type Crowd, type Made, type Order } from "./make";
 import { dayIndex, groveAt, lifeOf, PEAKS, risen, shares, valleyLand, yearIndex } from "./nature";
@@ -23,6 +23,7 @@ import { monthsOf, stageOf, wallsOf, type PlaceId, type Town as Built } from "./
 import { workshop, type Workshop } from "./workshop";
 import { without } from "./arrive";
 import { Arriving, Chosen, Town, type Paint } from "./Buildings";
+import { STILLS, type Shape } from "./still";
 import type { Travel } from "./travel";
 
 /** grey: plain shapes, to judge places and movement. real: materials, water and weather. */
@@ -297,6 +298,9 @@ function Lake({ kit, q, grey }: { kit: Kit; q: Quality; grey: boolean }) {
   return grey ? <mesh material={plain} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -500]}><planeGeometry args={[1400, 1400]} /></mesh> : <primitive object={water} />;
 }
 
+/** Given the valley's canvas once for each light, to keep a picture of it. */
+export type Portrait = (canvas: HTMLCanvasElement, shape: Shape, hour: Hour) => void;
+const SITTINGS: Hour[] = ["morning", "day", "evening", "night"], SIT = 5;
 const WARM = 5;
 /** Before anything is shown, the parts of the scene are drawn very small, a few at a time, so that no single frame has to do it all. */
 function warm(gl: WebGLRenderer, scene: Object3D, camera: Camera, turn: number) {
@@ -311,7 +315,7 @@ function warm(gl: WebGLRenderer, scene: Object3D, camera: Camera, turn: number) 
   return turn + 1;
 }
 // Filmic picture: restrained glow, tone, a little grain so that dusk never shows bands
-function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow: () => void }) {
+function Film({ q, town, travel, portrait, onReady, onSlow }: { q: Quality; town: Built; travel: Travel; portrait?: Portrait; onReady: () => void; onSlow: () => void }) {
   const { gl, scene, camera, size, viewport } = useThree();
   const composer = useMemo(() => {
     const c = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: q.samples });
@@ -327,7 +331,7 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
   useEffect(() => () => composer.dispose(), [composer]);
   useEffect(() => { composer.setSize(size.width, size.height); }, [composer, size, viewport.dpr]);
   useFrame((s) => { air.uFine.value = ((q.samples ? 0.8 : 1.1) * 2) / s.camera.projectionMatrix.elements[5] / (s.size.height * s.viewport.dpr); });
-  const n = useRef({ frames: 0, told: false, took: [] as number[], warmed: 0, prepared: false });
+  const n = useRef({ frames: 0, told: false, took: [] as number[], warmed: 0, prepared: false, sat: 0 });
   // The graphics chip prepares all materials on its own time. Only then is the first picture drawn
   useEffect(() => {
     const state = n.current, target = new WebGLRenderTarget(4, 4, { type: HalfFloatType }), go = () => { state.prepared = true; }, late = setTimeout(go, 6000);
@@ -344,7 +348,17 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     if (!s.frames) { shadows.autoUpdate = false; shadows.needsUpdate = true; } // nothing moves far, so shadows are drawn once
     composer.render(dt);
     s.frames++;
-    if (!s.told && s.frames > 1) { s.told = true; onReady(); }
+    if (!s.told && s.frames > 1) {
+      // Behind the opening words, the valley sits for its pictures: a few frames for each light, so that shadows and water follow
+      if (portrait && s.sat < SIT * SITTINGS.length) {
+        const shape = state.size.width < state.size.height ? "tall" : "wide", hour = SITTINGS[Math.floor(s.sat / SIT)], step = s.sat++ % SIT;
+        if (!step) { travel.sit(STILLS[shape].pose); setHour(hour); }
+        if (step === SIT - 1) portrait(state.gl.domElement, shape, hour);
+        if (s.sat === SIT * SITTINGS.length) { travel.sit(null); setDawn(dawnOf(town.days.size)); s.frames = -1; }
+        return;
+      }
+      s.told = true; onReady();
+    }
     // Keep watching the speed: 10 frames are enough to see that it is far too slow, 45 to see that it is a little slow.
     // Gaps over a third of a second mean the tab was asleep, not slow
     if (s.frames < 8 || dt > 0.34) return;
@@ -408,16 +422,16 @@ function useMountains(kit: Kit, town: Built, travel: Travel) {
   }, [ground, town, travel]);
 }
 
-function Scene({ kit, q, look, town, travel, onReady, onSlow }: { kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Scene({ kit, q, look, town, travel, portrait, onReady, onSlow }: { portrait?: Portrait; kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const size = useThree((s) => s.size), tall = size.width < size.height;
   // The first view shows a narrow slice on a phone and a wide one on a laptop. The rest is only drawn while travelling
   const made = useMade(kit, town, q, tall ? 0.46 : 0.86), gl = useThree((s) => s.gl), [shapes, setShapes] = useState<Shapes>(), [failed, setFailed] = useState<Error>();
   useEffect(() => { let on = true; shape(kit, gl).then((s) => on && setShapes(s), (e) => on && setFailed(e)); return () => { on = false; }; }, [kit, gl]);
   useMountains(kit, town, travel);
   if (failed) throw failed;
-  return made && shapes ? <Whole {...{ kit, shapes, made, q, look, town, travel, onReady, onSlow }} /> : null;
+  return made && shapes ? <Whole {...{ kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }} /> : null;
 }
-function Whole({ kit, shapes, made, q, look, town, travel, onReady, onSlow }: { kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Whole({ kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }: { portrait?: Portrait; kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const [away, setAway] = useState(false), grey = look === "grey", indoors = useIndoors(town);
   useMemo(() => setDawn(dawnOf(town.days.size)), [town]);
   const material = useMemo(() => (grey ? greyLand() : land(kit.pictures)), [kit, grey]);
@@ -437,7 +451,7 @@ function Whole({ kit, shapes, made, q, look, town, travel, onReady, onSlow }: { 
         <Forest make={shapes.forest} made={made} grey={grey} town={town} travel={travel} near={q.near} /><Shore make={shapes.shore} made={made} q={q} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       </group>
       <Places kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
-      <Explore town={town} travel={travel} onAway={setAway} /><Film q={q} onReady={onReady} onSlow={onSlow} />
+      <Explore town={town} travel={travel} onAway={setAway} /><Film q={q} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );
 }
@@ -463,7 +477,7 @@ const guess = (): Tier => {
   return /intel|uhd|iris|radeon\(tm\) graphics|swiftshader|llvmpipe|basic render/i.test(name) ? "medium" : "high";
 };
 
-export default function Valley({ town, travel, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
+export default function Valley({ town, travel, portrait, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; portrait?: Portrait; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
   const [failed, setFailed] = useState(() => !canDraw()), [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
   useEffect(() => { let on = true; let kept: Kit | undefined; load(base).then((k) => { if (on) setKit(kept = k); else k.shop.close(); }, () => on && setFailed(true)); return () => { on = false; kept?.shop.close(); }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
@@ -476,7 +490,7 @@ export default function Valley({ town, travel, base = "/world/", look = "real", 
       // The browser can take the graphics away while the World is open, mostly on phones. Then the list is offered too
       s.gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true });
     }} style={{ touchAction: "none" }} aria-hidden>
-      {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} onReady={onReady} onSlow={slower} />}
+      {kit && <Scene kit={kit} q={q} look={look} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );
 }

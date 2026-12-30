@@ -36,6 +36,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
 
   return (
     <Today
+      userId={id}
       date={date}
       today={today}
       timeZone={timeZone}

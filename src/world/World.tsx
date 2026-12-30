@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { PLACE_IDS, PLACES, type Entry, type Town } from "./town";
 import { Travel } from "./travel";
-import Valley, { type Look, type Tier } from "./Valley";
+import Valley, { type Look, type Portrait, type Tier } from "./Valley";
 import css from "./world.module.css";
 
 const longDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -16,7 +16,7 @@ function Beside({ travel }: { travel: Travel }) {
   return <span className={css.pair}>{([[-1, "Earlier"], [1, "Later"]] as const).map(([d, word]) => { const other = travel.next(d); return <button key={word} className={css.button} disabled={!other} onClick={() => other && travel.go(other)}>{word}</button>; })}</span>;
 }
 
-export default function World({ town, base, look, tier, home, fresh, standing, onShown, onEdit, onDay, onMonth, opens, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; /** What stands at the top while the whole valley is shown, such as the way out. */ home?: ReactNode; /** An entry that was just saved. The World goes to it and sets it down. */ fresh?: string | null; /** It was only asked for, and stands there already. */ standing?: boolean; onShown?: () => void; onEdit: (e: Entry) => void; /** Opens one day of the log. */ onDay: (date: string) => void; /** Opens a month's Wrapped. */ onMonth: (month: string) => void; /** The day a month's Wrapped opens, or null when it is open already. */ opens: (month: string) => string | null; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
+export default function World({ town, base, look, tier, home, fresh, standing, portrait, onShown, onEdit, onDay, onMonth, opens, onReady, onTier, onTravel }: { town: Town; base?: string; look?: Look; tier?: Tier; /** What stands at the top while the whole valley is shown, such as the way out. */ home?: ReactNode; /** An entry that was just saved. The World goes to it and sets it down. */ fresh?: string | null; /** It was only asked for, and stands there already. */ standing?: boolean; /** Takes the pictures for Today, before the valley is shown. */ portrait?: Portrait; onShown?: () => void; onEdit: (e: Entry) => void; /** Opens one day of the log. */ onDay: (date: string) => void; /** Opens a month's Wrapped. */ onMonth: (month: string) => void; /** The day a month's Wrapped opens, or null when it is open already. */ opens: (month: string) => string | null; onReady?: () => void; onTier?: (t: Tier) => void; onTravel?: (t: Travel) => void }) {
   const [travel] = useState(() => new Travel({ yaw: 0.05, pitch: 0.112 }, town));
   const [, redraw] = useReducer((n: number) => n + 1, 0), [open, setOpen] = useState(false), [ready, setReady] = useState(false), first = useRef(true);
   useEffect(() => travel.watch(redraw), [travel]);
@@ -34,7 +34,7 @@ export default function World({ town, base, look, tier, home, fresh, standing, o
   return (
     <div className={css.world} data-stop={stop}>
       <div ref={view} className={css.view}>
-        <Valley town={town} travel={travel} base={base} look={look} tier={tier} onReady={drawn} onTier={onTier} />
+        <Valley town={town} travel={travel} portrait={portrait} base={base} look={look} tier={tier} onReady={drawn} onTier={onTier} />
       </div>
       {!ready && <p className={css.wait}>Opening the valley…</p>}
       <div className={css.top}>

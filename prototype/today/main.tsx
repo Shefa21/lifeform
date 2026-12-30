@@ -46,7 +46,7 @@ function Page() {
   const row = (name: string, now: string, options: readonly (readonly [string, string])[], set: (v: string) => void) => <div role="group" aria-label={name}><span>{name}</span>{options.map(([v, label]) => <button key={v} aria-pressed={v === now} onClick={() => set(v)}>{label}</button>)}</div>;
   return (
     <div data-type={type}>
-      <Today date={day} today={TODAY} timeZone="Asia/Dhaka" hour={hour} stage={has(["empty", "day1", "day7", "day31", "day180", "day365"], STAGE[count])} entries={list} saved={added.at(-1)?.id} worldOn notice={null}>
+      <Today userId="preview" date={day} today={TODAY} timeZone="Asia/Dhaka" hour={hour} stage={has(["empty", "day1", "day7", "day31", "day180", "day365"], STAGE[count])} entries={list} saved={added.at(-1)?.id} worldOn notice={null}>
         <ActivityForm key={added.length} line userId="preview" timeZone="Asia/Dhaka" today={TODAY} date={day} categories={NAMES.map((n) => ({ id: n, name: n }))} goals={goals} past={past} savedIds={added.map((a) => a.id)} />
       </Today>
       {words.includes("clean") ? null : (

@@ -14,8 +14,10 @@ const styles: Plugin = {
     return c.build(new Scanner({ sources: [{ base: src, pattern: "**/*.tsx", negated: false }] }).scan());
   },
 };
-export default defineConfig({
-  plugins: [styles], base: "./", publicDir: at("../../public"),
+/** The preview is served from a folder, so its pictures are found beside the page. */
+const beside: Plugin = { name: "beside", apply: "build", enforce: "pre", transform: (code, id) => (id.includes("/src/") && code.includes("`/today/") ? code.replaceAll("`/today/", "`./today/") : undefined) };
+export default defineConfig(({ command }) => ({
+  plugins: [styles, beside], base: "./", publicDir: command === "serve" ? at("../../public") : false,
   resolve: { alias: { "@/actions/log": at("./stand-ins/log.ts"), "next/link": at("./stand-ins/link.tsx"), "next/navigation": at("./stand-ins/navigation.ts"), "@": src } },
   build: { outDir: "dist", emptyOutDir: true, assetsInlineLimit: 0 },
-});
+}));

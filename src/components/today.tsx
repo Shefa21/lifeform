@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DayNav } from "./day-nav";
 import { Offline } from "./offline";
+import { ValleyPicture } from "./valley-picture";
 import { SetDown } from "./set-down";
 import { Tabs } from "./tabs";
 import css from "./today.module.css";
@@ -15,18 +16,13 @@ export type Said = {
   /** Which picture in /today, what it is, and how large: 0.62 to 1. */
   picture: string; thing: string; scale: number;
 };
-type Props = { date: string; today: string; timeZone: string; hour: Hour; stage: string; entries: Said[]; /** The entry that was just saved. */ saved?: string; worldOn: boolean; notice?: ReactNode; /** The line to write on. */ children: ReactNode };
+type Props = { userId: string; date: string; today: string; timeZone: string; hour: Hour; stage: string; entries: Said[]; /** The entry that was just saved. */ saved?: string; worldOn: boolean; notice?: ReactNode; /** The line to write on. */ children: ReactNode };
 
 /** The day, written across the valley. One picture is loaded: the one for this screen and this light. */
-export function Today({ date, today, timeZone, hour, stage, entries, saved, worldOn, notice, children }: Props) {
+export function Today({ userId, date, today, timeZone, hour, stage, entries, saved, worldOn, notice, children }: Props) {
   return (
     <main className={css.today} data-hour={hour} data-count={entries.length} data-past={date === today ? undefined : ""}>
-      <picture className={css.valley}>
-        <source media="(min-aspect-ratio: 1/1) and (min-width: 56rem)" srcSet={`/today/${stage}-wide-${hour}.webp`} />
-        {/* A plain picture on purpose: it is already the right size, and must not wait for any code */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/today/${stage}-tall-${hour}.webp`} alt="" fetchPriority="high" />
-      </picture>
+      <ValleyPicture userId={userId} stage={stage} hour={hour} className={css.valley} />
       <DayNav date={date} today={today} timeZone={timeZone} hour={hour} className={css.date} />
       <div className={css.note}>{notice}<Offline /></div>
       {entries.length ? (

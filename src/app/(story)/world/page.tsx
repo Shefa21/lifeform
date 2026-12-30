@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "World" };
 /** The valley, or the same things as a plain list (`?view=list`). The list never loads any 3D. */
 export default async function WorldPage({ searchParams }: PageProps<"/world">) {
   const { view, new: saved, at } = await searchParams, list = view === "list";
-  const { supabase, timeZone } = await requireUser();
+  const { supabase, id, timeZone } = await requireUser();
   const today = localDate(new Date(), timeZone);
   const data = worldSchema.parse(must(await supabase.rpc("world_data", { today })));
-  return list ? <WorldList data={data} today={today} /> : <WorldView data={data} today={today} fresh={data.entries.find((e) => e.id === (saved ?? at))?.id} standing={!saved} />;
+  return list ? <WorldList data={data} today={today} /> : <WorldView userId={id} data={data} today={today} fresh={data.entries.find((e) => e.id === (saved ?? at))?.id} standing={!saved} />;
 }

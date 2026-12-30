@@ -14,5 +14,5 @@ const watch = (f: () => void) => {
 /** Said only while there is no connection. Writing goes on, and the words are kept. */
 export function Offline() {
   const online = useSyncExternalStore(watch, () => navigator.onLine, () => true);
-  return <p role="status">{online ? null : "No connection. What you write is kept on this phone until it can be saved."}</p>;
+  return <p role="status">{online ? null : "No connection. What you write is kept here until it can be saved."}</p>;
 }

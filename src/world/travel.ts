@@ -27,6 +27,8 @@ export class Travel {
   see(mountain: Travel["mountain"]) { this.mountain = mountain; }
   /** A fixed view, for taking pictures. */
   pose: (View & { fov: number }) | null = null;
+  /** Stands still for a picture, until called without a pose. */
+  sit(pose: { eye: Readonly<V3>; yaw: number; pitch: number; fov: number } | null) { this.pose = pose && { ...pose, eye: [...pose.eye] }; }
   /** With reduced motion there is no flight: the picture fades to the next stop. */
   get still() { return this.quiet; }
   setStill(on: boolean) { this.quiet = on; }

@@ -3,9 +3,12 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useMemo, type ReactNode } from "react";
+import { Component, useMemo, useState, type ReactNode } from "react";
+import { isKept, keepPictures, signOf } from "@/lib/own-valley";
 import { isOpen, parsePeriod } from "@/lib/periods";
 import type { WorldData } from "@/lib/world";
+import type { Hour } from "@/lib/today";
+import { develop, grab, pack, type Shape } from "@/world/still";
 import { townOf } from "@/world/town";
 import css from "@/world/world.module.css";
 
@@ -29,17 +32,41 @@ class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
+const rest = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const asText = (file: Blob) => new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.onerror = fail; r.readAsDataURL(file); });
+/** Keeps your own valley on this phone for Today. Taken behind the opening words, finished a little at a time once the valley is there. */
+function sitting(userId: string, sign: string) {
+  if (typeof window === "undefined" || isKept(localStorage, userId, innerWidth < innerHeight ? "tall" : "wide", sign)) return undefined;
+  const taken: [Hour, HTMLCanvasElement][] = [];
+  return (canvas: HTMLCanvasElement, shape: Shape, hour: Hour) => {
+    // On the weakest phones the picture would be too coarse. The one that comes with the app is better
+    if (canvas.width < (shape === "tall" ? 440 : 900)) return;
+    if (taken.push([hour, grab(canvas, shape)]) < 4) return;
+    void (async () => {
+      const done: [Hour, string][] = [];
+      for (const [h, picture] of taken) {
+        await rest(700);
+        done.push([h, await asText(await pack(develop(picture, shape, h), 185_000))]);
+      }
+      keepPictures(localStorage, userId, shape, sign, done);
+    })().catch(() => {});
+  };
+}
+
 /** Coming back or reloading later opens the whole valley, not the same piece again. */
 const forget = () => window.history.replaceState(null, "", "/world");
 
 /** `fresh`: an entry to go to. One that was just saved is set down in front of the user; one that is `standing` was tapped on Today. */
-export function WorldView({ data, today, fresh, standing }: { data: WorldData; today: string; fresh?: string; standing?: boolean }) {
+export function WorldView({ userId, data, today, fresh, standing }: { userId: string; data: WorldData; today: string; fresh?: string; standing?: boolean }) {
   const router = useRouter(), town = useMemo(() => townOf(data, today), [data, today]);
+  // Decided once, when the World opens
+  const [portrait] = useState(() => sitting(userId, signOf(data.entries, today)));
   return (
     <Fallback>
       <div className="fixed inset-0">
         <World
           town={town}
+          portrait={portrait}
           fresh={fresh}
           standing={standing}
           onShown={forget}

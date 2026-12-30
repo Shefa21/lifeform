@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { deleteActivity, saveActivity } from "@/actions/log";
 import { addDays, dayName, dayPath, FIRST_DAY, formatDate, localDate, needsDayQuestion } from "@/lib/dates";
 import { draftKey, forgetDraft, readDraft, writeDraft, type Draft } from "@/lib/draft";
-import { formatMinutes, parseMinutes } from "@/lib/minutes";
+import { formatMinutes, parseMinutes, shortMinutes } from "@/lib/minutes";
 import { NOT_DELETED } from "@/lib/result";
 import { suggest, type PastActivity } from "@/lib/suggest";
 import { isBangla } from "@/lib/today";
@@ -190,7 +190,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
 
       <div className={line ? "mt-5 space-y-7 pb-6" : "mt-5 space-y-6 pb-6"} hidden={!open}>
         {restored ? (
-          <div className="bg-lichen/60 px-4 py-2">
+          <div className={line ? "" : "bg-lichen/60 px-4 py-2"}>
             <p>{isNew ? `This wasn't saved last time. It's for ${formatDate(fields.date)}.` : "These changes weren't saved last time."}</p>
             <button
               type="button"
@@ -225,7 +225,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
                 <li key={p.text}>
                   <button type="button" className="flex min-h-12 w-full items-center justify-between gap-4 py-2 text-left hover:bg-lichen/50" onClick={() => set({ text: p.text })}>
                     <span className="min-w-0 truncate">{p.text}</span>
-                    {p.minutes ? <span className="hint shrink-0">{formatMinutes(p.minutes)}</span> : null}
+                    {p.minutes ? <span className="hint shrink-0">{line ? shortMinutes(p.minutes) : formatMinutes(p.minutes)}</span> : null}
                   </button>
                 </li>
               ))}

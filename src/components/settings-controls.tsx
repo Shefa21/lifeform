@@ -5,6 +5,7 @@ import { signOut } from "@/actions/auth";
 import { setTimeZone, setWorldOn } from "@/actions/log";
 import { localDate } from "@/lib/dates";
 import { forgetAllDrafts } from "@/lib/draft";
+import { forgetPictures } from "@/lib/own-valley";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
@@ -86,6 +87,7 @@ export function SignOutButton({ userId }: { userId: string }) {
       onSubmit={() => {
         try {
           forgetAllDrafts(localStorage, userId);
+          forgetPictures(localStorage, userId);
         } catch {}
       }}
     >

@@ -21,18 +21,22 @@ export const brightness = (r: number, g: number, b: number) => 0.2126 * linear(r
 /** How much of the light may stay where the words are, so that even the brightest spots are dark enough. */
 export function keep(data: Uint8ClampedArray, dark = DARK) {
   const all: number[] = [];
-  for (let i = 0; i < data.length; i += 4) all.push(brightness(data[i], data[i + 1], data[i + 2]));
+  for (let i = 0; i < data.length; i += 20) all.push(brightness(data[i], data[i + 1], data[i + 2]));
   const top = all.sort((a, b) => a - b)[Math.floor(all.length * 0.995)] ?? 0;
   return top <= dark ? 1 : (dark / top) ** (1 / 2.2);
 }
 
-/** Draws the canvas into a picture of the right size, then lets the light fade out of the water. */
-export function develop(from: HTMLCanvasElement, shape: Shape, hour: Hour): HTMLCanvasElement {
-  const { width, height } = STILLS[shape], c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true })!;
+/** What the canvas shows right now, at the picture's size. */
+export function grab(from: HTMLCanvasElement, shape: Shape): HTMLCanvasElement {
+  const { width, height } = STILLS[shape], c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true })!, k = Math.max(width / from.width, height / from.height), w = from.width * k, h = from.height * k;
   c.width = width; c.height = height;
-  const k = Math.max(width / from.width, height / from.height), w = from.width * k, h = from.height * k;
   x.imageSmoothingQuality = "high";
   x.drawImage(from, (width - w) / 2, (height - h) / 2, w, h);
+  return c;
+}
+/** Draws the canvas into a picture of the right size, then lets the light fade out of the water. */
+export function develop(from: HTMLCanvasElement, shape: Shape, hour: Hour): HTMLCanvasElement {
+  const { width, height } = STILLS[shape], c = grab(from, shape), x = c.getContext("2d")!;
   const start = Math.round(height * WORDS_FROM[shape]), left = keep(x.getImageData(0, start, width, height - start).data);
   if (left < 1) {
     const g = x.createLinearGradient(0, start - height * 0.12, 0, start); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${1 - left})`);
@@ -46,8 +50,11 @@ export function develop(from: HTMLCanvasElement, shape: Shape, hour: Hour): HTML
 
 /** As a file no larger than `most` bytes. */
 export async function pack(c: HTMLCanvasElement, most: number): Promise<Blob> {
+  const as = (type: string, q: number) => new Promise<Blob | null>((done) => c.toBlob(done, type, q));
+  // Some browsers cannot write WebP and answer with a very large PNG
+  const type = (await as("image/webp", 0.3))?.type === "image/webp" ? "image/webp" : "image/jpeg";
   for (let q = 0.82; ; q -= 0.08) {
-    const file = await new Promise<Blob | null>((done) => c.toBlob(done, "image/webp", q));
+    const file = await as(type, q);
     if (!file) throw new Error("No picture");
     if (file.size <= most || q < 0.3) return file;
   }

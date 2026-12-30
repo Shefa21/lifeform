@@ -20,6 +20,7 @@
   --lift: calc(var(--from) - 97.4vw);
   --foot: calc(8.25rem + env(safe-area-inset-bottom));
 
+  color-scheme: dark;
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -41,7 +42,7 @@
 .today :focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; }
 
 .valley { position: absolute; z-index: -1; top: var(--lift); left: 0; width: 100%; height: auto; aspect-ratio: 900 / 1948; }
-.valley img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.valley img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; mask-image: linear-gradient(#000 60%, transparent 96%); }
 /* Another day is remembered, not seen */
 .today[data-past] .valley img { filter: saturate(0.45) brightness(0.8); }
 
@@ -60,7 +61,7 @@
 .day { display: flex; flex-direction: column; gap: 2.1rem; margin: 0; padding: 0; list-style: none; }
 .today[data-count="1"] .day { margin-top: 0.4rem; }
 .entry { --own: calc(var(--fit) * var(--say-size) * 1rem); display: flow-root; }
-.said { display: block; }
+.said { display: flow-root; }
 .text {
   display: block;
   font-family: var(--say);
@@ -100,7 +101,7 @@
 .write {
   --color-ink: var(--paper);
   --color-mist: var(--deep);
-  --color-lichen: rgb(255 255 255 / 0.13);
+  --color-lichen: transparent;
   --color-river: var(--lamp);
   --color-river-dark: #ffd394;
 }
@@ -123,16 +124,19 @@
 }
 .today .line:focus-visible { outline: none; }
 .write[data-open] .line, .line:not(:placeholder-shown) { padding-left: 0; background: none; }
+/* Words that wait to be saved show their first two lines */
+.line:not(:placeholder-shown) { height: auto; max-height: 2lh; padding-block: 0; margin-bottom: 0.6rem; field-sizing: content; }
 .line::placeholder { color: var(--paper); opacity: 0.88; }
 .kept { display: block; margin-bottom: 0.35rem; color: var(--lamp); }
 .write[data-open] { position: fixed; z-index: 2; inset: 0; overflow-y: auto; padding: max(1rem, env(safe-area-inset-top)) var(--edge) 0; background: var(--deep); animation: seen 0.2s ease-out; }
-.write[data-open] .line { height: auto; min-height: 5rem; field-sizing: content; font-size: calc(1.9rem * var(--say-size)); line-height: 1.12; }
+.write[data-open] .line { height: auto; max-height: none; min-height: 5rem; field-sizing: content; font-size: calc(1.9rem * var(--say-size)); line-height: 1.12; }
 .write[data-open] .line:lang(bn) { line-height: 1.3; }
 .write :global(.field) { border: 0; border-bottom: 1px solid rgb(255 255 255 / 0.4); border-radius: 0; padding-inline: 0; background: none; color: var(--paper); }
 .write :global(.label) { font-weight: var(--tell-weight); opacity: 0.85; }
 .write :global(.choice) { min-width: 2.75rem; padding-inline: 0; margin-right: 1.1rem; background: none; border-radius: 0; font-size: 1.15rem; }
 .write :global(.choice:has(:checked)), .write :global(.choice[aria-pressed="true"]) { background: none; color: var(--lamp); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.45em; }
-.write :global(.button-main) { color: #20170a; border-radius: 0.2rem; }
+.write :global(.button-main) { justify-content: flex-start; width: 100% !important; padding: 0; background: none; color: var(--lamp); font-family: var(--say); font-weight: var(--say-weight); font-size: calc(1.9rem * var(--say-size)); text-align: left; }
+.write :global(.button-main span) { font-family: var(--tell); font-weight: var(--tell-weight); }
 
 @media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
   /* The picture is 1440 by 900. The date and the ways out stand on the left, the day on the right */
@@ -155,7 +159,7 @@
   .date { margin-right: 0; }
   .date > div { margin-right: 0.6rem; }
   .date a { width: 2rem; }
-  .day { grid-area: 1 / 2 / span 3; gap: 2.1rem; padding-top: 0.35rem; }
+  .day { grid-area: 1 / 2 / span 3; gap: 2.6rem; padding-top: 0.35rem; }
   .entry { --own: calc(var(--fit) * var(--say-size) * 1.42rem); display: grid; grid-template-columns: 8rem minmax(0, 1fr); column-gap: 1.6rem; align-items: end; }
   .object { --box: 8rem; float: none; justify-self: end; margin: 0 0 0.3rem; }
   .today[data-count="1"] .object { --box: 8rem; }
