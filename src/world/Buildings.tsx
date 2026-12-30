@@ -13,7 +13,7 @@ import type { Travel } from "./travel";
 import { PLACE_IDS, sizeOf, stageOf, wallsOf, type Entry, type PlaceId, type Town as Built } from "./town";
 
 /** `grows`: what plants and young trees are drawn with, some kinds of each. Without it they are left out. */
-export type Paint = { piece: Material; picked: Material; grows?: Record<"plant" | "sapling", { geometry: BufferGeometry; material: Material }[][]> };
+export type Paint = { piece: Material; picked: Material; /** For pieces that are lit up for a goal. */ lit: Material; litGrows?: Paint["grows"]; grows?: Record<"plant" | "sapling", { geometry: BufferGeometry; material: Material }[][]> };
 type One = { part: Part; tint: number };
 const kindOf = (o: One, kinds: number) => Math.floor(((o.tint - 0.82) / 0.36) * kinds * 0.999);
 
@@ -91,7 +91,7 @@ export function Arriving({ travel, paint, rising }: { travel: Travel; paint: Pai
 }
 
 /** `hide`: places drawn elsewhere, such as the library with its books. */
-export function Town({ town, paint, hide = [] }: { town: Built; paint: Paint; hide?: PlaceId[] }) {
+export function Town({ town, paint, hide = [], lit }: { town: Built; paint: Paint; hide?: PlaceId[]; /** The entries that are lit up. */ lit?: Set<string> }) {
   const shapes = useMemo(() => pieceShapes(), []);
   const built = PLACE_IDS.map((id) => [id, town.places[id] ? stageOf(id, town.places[id]!.reach) : 0, town.places[id] ? wallsOf(id, town.places[id]!.reach) : null] as const), key = built.map((b) => `${b[1]}:${b[2] ?? ""}`).join();
   const shells = useMemo(() => built.filter(([id, stage]) => stage && !hide.includes(id)).map(([id, stage, walls]) => (walls === null ? { id, done: true, ...shell(id, stage) } : { id, done: false, at: PLAN[id].at, turn: PLAN[id].turn, body: site(id, walls) })), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,18 +100,19 @@ export function Town({ town, paint, hide = [] }: { town: Built; paint: Paint; hi
     fires.uFire.value.forEach((v, i) => { if (lit[i]) v.fromArray(lit[i]); else v.set(0, -999, 0, 1); });
   }, [shells]);
   const parts = useMemo(() => {
-    const by = {} as Record<Shape, One[]>;
+    const by = {} as Record<Shape, One[]>, shine = {} as Record<Shape, One[]>;
     for (const id of PLACE_IDS) {
       if (hide.includes(id)) continue;
-      for (const e of town.places[id]?.pieces ?? []) for (const part of PLAN[id].spot(e.piece!, sizeOf(e.minutes)).parts) if (!part.bent) (by[part.shape === "pane" && wallsOf(id, town.places[id]!.reach) !== null ? "sash" : part.shape] ??= []).push({ part, tint: tintOf(e.piece!) });
+      for (const e of town.places[id]?.pieces ?? []) for (const part of PLAN[id].spot(e.piece!, sizeOf(e.minutes)).parts) if (!part.bent) ((lit?.has(e.id) ? shine : by)[part.shape === "pane" && wallsOf(id, town.places[id]!.reach) !== null ? "sash" : part.shape] ??= []).push({ part, tint: tintOf(e.piece!) });
     }
-    return by;
-  }, [town, hide]);
+    return { by, shine };
+  }, [town, hide, lit]);
+  const boats = town.places.workshop?.pieces, [dark, bright] = useMemo(() => [boats?.filter((e) => !lit?.has(e.id)) ?? [], boats?.filter((e) => lit?.has(e.id)) ?? []], [boats, lit]);
   return (
     <group>
       {shells.map((s) => s.body && <mesh key={s.id} position={s.at} rotation={[0, s.turn!, 0]} geometry={s.body} material={paint.piece} castShadow receiveShadow />)}
-      {town.places.workshop && <Boats pieces={town.places.workshop.pieces} material={paint.piece} />}
-      {(Object.keys(parts) as Shape[]).map((shape) => shape === "plant" || shape === "sapling" ? paint.grows && <Growing key={shape} parts={parts[shape]} kinds={paint.grows[shape]} /> : <Pieces key={shape} parts={parts[shape]} geometry={shapes[shape]} material={paint.piece} shadow={!GLOWS.includes(shape) && shape !== "cord"} />)}
+      {dark.length > 0 && <Boats pieces={dark} material={paint.piece} />}{bright.length > 0 && <Boats pieces={bright} material={paint.lit} />}
+      {([[parts.by, paint.piece, paint.grows], [parts.shine, paint.lit, paint.litGrows ?? paint.grows]] as const).map(([of, material, grows], i) => (Object.keys(of) as Shape[]).map((shape) => shape === "plant" || shape === "sapling" ? grows && <Growing key={shape + i} parts={of[shape]} kinds={grows[shape]} /> : <Pieces key={shape + i} parts={of[shape]} geometry={shapes[shape]} material={material} shadow={!GLOWS.includes(shape) && shape !== "cord"} />))}
     </group>
   );
 }

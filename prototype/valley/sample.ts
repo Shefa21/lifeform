@@ -1,4 +1,5 @@
 // Made-up entries, for judging the valley empty, half-built and full. None of it is real.
+import { shortMinutes } from "../../src/lib/minutes";
 import { rng } from "../../src/world/terrain";
 import { build, fogOf, STARTING, type Category, type Entry, type PlaceId, type Town } from "../../src/world/town";
 
@@ -18,7 +19,9 @@ const HABITS: [string, number, number, string[]][] = [
   ["Rest", 1.6, 45, ["Nap after lunch", "Sat by the window doing nothing"]],
   ["Social media", 4, 45, ["Scrolled for too long", "Instagram before bed"]],
 ];
-const GOALS: Record<string, string> = { Studying: "Pass the biology exam", Exercise: "Run ten kilometres", Projects: "Finish the website" };
+const GOALS: Record<string, string> = { Studying: "Pass the biology exam", Exercise: "Run ten kilometres", Projects: "Finish the website", Friends: "বন্ধুদের জন্য সময় রাখা", Walking: "Run ten kilometres", Rest: "Sleep better", "Social media": "Sleep better" };
+/** Made-up goals, counted from the made-up entries. In the app these numbers come from the database. */
+export const goalsOf = (town: Town) => [...new Set(Object.values(GOALS))].map((name) => { const own = [...town.days.values()].flat().filter((e) => e.goalId === name), m = own.reduce((n, e) => n + (e.minutes ?? 0), 0); return { id: name, name, times: own.length, text: `${shortMinutes(m)} · ${own.length} activities` }; }).filter((g) => g.times);
 
 export function sample(from: string, to: string, times = 1) {
   const r = rng(5), entries: Entry[] = [], reach: Partial<Record<PlaceId, number>> = {}, end = Date.parse(to);
@@ -27,7 +30,8 @@ export function sample(from: string, to: string, times = 1) {
       if (r() > (week / 7) * Math.min(1, times)) continue;
       const c = categories.find((x) => x.name === name)!, piece = c.place ? (reach[c.place] ?? 0) : null;
       if (c.place) reach[c.place] = piece! + 1;
-      entries.push({ id: `e${entries.length}`, date: new Date(day).toISOString().slice(0, 10), text: words[Math.floor(r() * words.length)], minutes: r() < 0.14 ? null : Math.max(5, Math.round((usual * (0.4 + r() * 1.3)) / 5) * 5), categoryId: c.id, goal: r() < 0.5 ? (GOALS[name] ?? null) : null, piece });
+      entries.push({ id: `e${entries.length}`, date: new Date(day).toISOString().slice(0, 10), text: words[Math.floor(r() * words.length)], minutes: r() < 0.14 ? null : Math.max(5, Math.round((usual * (0.4 + r() * 1.3)) / 5) * 5), categoryId: c.id, goal: null, piece });
+      const mine = r() < 0.5 ? (GOALS[name] ?? null) : null, last = entries[entries.length - 1]; last.goal = last.goalId = mine;
     }
   }
   const social = entries.filter((e) => e.categoryId === categories.find((c) => c.kind === "less")!.id && e.date.slice(0, 7) === to.slice(0, 7));

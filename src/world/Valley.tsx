@@ -8,7 +8,9 @@ import {
 } from "three";
 import { BloomEffect, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import { air, foliage, key, LAMPS } from "./air";
-import { HOURS, passTime, setHour, turning, turnTo, type Hour } from "./light";
+import { HOURS, passTime, setHour, turning, turnTo, type Hour, type Mood } from "./light";
+import type { Lit } from "./lit";
+import { Shining } from "./Shining";
 import Explore from "./Explore";
 import { around, type Crowd, type Made, type Order } from "./make";
 import { dayIndex, groveAt, lifeOf, PEAKS, risen, shares, valleyLand, yearIndex } from "./nature";
@@ -16,7 +18,7 @@ import { LIBRARY, LIFE, PLAN, TABLE, toLocal, toWorld } from "./plan";
 import { FIRES } from "./places";
 import { site } from "./site";
 import { crop, daisy, fir, library, lupin, oak, reeds, stone, tuft, type Stone, type Tree } from "./shapes";
-import { built } from "./built";
+import { built, shining } from "./built";
 import { bark, boulder, clay, dome, greyLand, grown, greyWater, lake, land, masonry, panes, slate, type Pictures } from "./surfaces";
 import { FAN, height, readGround, type Pixels } from "./terrain";
 import { hand } from "./indoors";
@@ -230,7 +232,7 @@ const picture = (data: Uint8Array, w: number, h: number, mips: boolean) => { con
 
 // ---- What entries have built ----
 const Inside = lazy(() => import("./Inside"));
-function Places({ kit, make, town: whole, travel, grey, indoors }: { kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
+function Places({ kit, make, town: whole, travel, grey, indoors, lit }: { lit: Lit | null; kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
   // The spot of a new piece stays empty until it has been set down
   const coming = useSyncExternalStore(travel.watch, () => travel.arriving?.id ?? null), town = useMemo(() => (coming ? without(whole, coming) : whole), [whole, coming]), gl = useThree((s) => s.gl);
   useEffect(() => { if (!coming) return; return () => { setTimeout(() => { gl.shadowMap.needsUpdate = true; }, 60); }; }, [coming, gl]); // its shadow, once it stands there
@@ -244,8 +246,8 @@ function Places({ kit, make, town: whole, travel, grey, indoors }: { kit: Kit; m
   const walls = town.places.library ? wallsOf("library", town.places.library.reach) : null, rising = useMemo(() => (walls === null ? null : site("library", walls)), [walls]);
   useEffect(() => () => rising?.dispose(), [rising]);
   const paint = useMemo<Paint>(() => {
-    const some = (picked = false) => (grey ? clay(picked ? 0.7 : 0.42) : built(kit.pictures, picked)), body = some();
-    return { piece: body, picked: some(true), grows: { plant: make.crops.map((geometry) => [{ geometry, material: make.crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: make.leaves }, { geometry: t.wood, material: make.wood }]) } };
+    const some = (picked = false, lit = false) => (grey ? clay(picked || lit ? 0.7 : 0.42) : built(kit.pictures, picked, lit)), body = some(), leaf = foliage({ map: kit.pictures.foliage, thin: 0.75, sway: 0.2, lit: shining }), crop = foliage({ thin: 0.6, sway: 0.03, gloss: 0.06, lit: shining });
+    return { piece: body, picked: some(true), lit: some(false, true), litGrows: { plant: make.crops.map((geometry) => [{ geometry, material: crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: leaf }, { geometry: t.wood, material: make.wood }]) }, grows: { plant: make.crops.map((geometry) => [{ geometry, material: make.crop }]), sapling: make.young.map((t) => [{ geometry: t.leaf, material: make.leaves }, { geometry: t.wood, material: make.wood }]) } };
   }, [grey, kit, make]);
   const made = useMemo(() => (stage && !rising ? library(stage) : null), [stage, rising]);
   const mats = useMemo(() => ({ stone: masonry(kit.pictures, 5.2), roof: slate(kit.pictures), glass: panes() }), [kit]);
@@ -259,7 +261,7 @@ function Places({ kit, make, town: whole, travel, grey, indoors }: { kit: Kit; m
   }, [stage, table, grey, walls]);
   return (
     <group>
-      <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} /></group>
+      <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} lit={lit?.ids} />{lit && <Shining lit={lit} lamp={paint.lit} still={travel.still} />}</group>
       <Chosen travel={travel} paint={paint} />
       <Arriving travel={travel} paint={paint} rising={!!travel.place && !!town.places[travel.place] && wallsOf(travel.place, town.places[travel.place]!.reach) !== null} />
       {(made || rising) && (
@@ -268,7 +270,7 @@ function Places({ kit, make, town: whole, travel, grey, indoors }: { kit: Kit; m
           {made && <mesh visible={!indoors} geometry={made.stone} material={grey ? paint.piece : mats.stone} castShadow receiveShadow />}
           {made && <mesh visible={!indoors} geometry={made.roof} material={grey ? paint.piece : mats.roof} castShadow receiveShadow />}
           {made && !grey && <mesh geometry={made.lit} material={mats.glass} />}
-          {near && <Suspense fallback={null}><Inside travel={travel} books={town.places.library!.pieces} wall={kit.pictures.wall} begun={!!rising} /></Suspense>}
+          {near && <Suspense fallback={null}><Inside travel={travel} books={town.places.library!.pieces} wall={kit.pictures.wall} begun={!!rising} lit={lit?.ids} /></Suspense>}
         </group>
       )}
     </group>
@@ -316,7 +318,7 @@ function warm(gl: WebGLRenderer, scene: Object3D, camera: Camera, turn: number) 
   return turn + 1;
 }
 // Filmic picture: restrained glow, tone, a little grain so that dusk never shows bands
-function Film({ q, hour, travel, portrait, onReady, onSlow }: { q: Quality; hour: Hour; travel: Travel; portrait?: Portrait; onReady: () => void; onSlow: () => void }) {
+function Film({ q, hour, travel, portrait, onReady, onSlow }: { q: Quality; hour: Mood; travel: Travel; portrait?: Portrait; onReady: () => void; onSlow: () => void }) {
   const { gl, scene, camera, size, viewport } = useThree();
   const composer = useMemo(() => {
     const c = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: q.samples });
@@ -431,22 +433,22 @@ function useMountains(kit: Kit, town: Built, travel: Travel) {
 }
 
 /** Moves the light on with the user's clock. */
-function Clock({ hour, travel }: { hour: Hour; travel: Travel }) {
+function Clock({ hour, travel }: { hour: Mood; travel: Travel }) {
   useEffect(() => { if (travel.still) setHour(hour); else turnTo(hour); }, [hour, travel]);
   useFrame((_, dt) => passTime(Math.min(dt, 0.1), travel.pose ? 0 : Math.min(1, travel.s)));
   return null;
 }
 
-function Scene({ hour, kit, q, look, town, travel, portrait, onReady, onSlow }: { hour: Hour; portrait?: Portrait; kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Scene({ hour, lit, kit, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; portrait?: Portrait; kit: Kit; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const size = useThree((s) => s.size), tall = size.width < size.height;
   // The first view shows a narrow slice on a phone and a wide one on a laptop. The rest is only drawn while travelling
   const made = useMade(kit, town, q, tall ? 0.46 : 0.86), gl = useThree((s) => s.gl), [shapes, setShapes] = useState<Shapes>(), [failed, setFailed] = useState<Error>();
   useEffect(() => { let on = true; shape(kit, gl).then((s) => on && setShapes(s), (e) => on && setFailed(e)); return () => { on = false; }; }, [kit, gl]);
   useMountains(kit, town, travel);
   if (failed) throw failed;
-  return made && shapes ? <Whole {...{ hour, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }} /> : null;
+  return made && shapes ? <Whole {...{ hour, lit, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }} /> : null;
 }
-function Whole({ hour, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }: { hour: Hour; portrait?: Portrait; kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
+function Whole({ hour, lit, kit, shapes, made, q, look, town, travel, portrait, onReady, onSlow }: { hour: Mood; lit: Lit | null; portrait?: Portrait; kit: Kit; shapes: Shapes; made: Made; q: Quality; look: Look; town: Built; travel: Travel; onReady: () => void; onSlow: () => void }) {
   const [away, setAway] = useState(false), grey = look === "grey", indoors = useIndoors(town);
   useState(() => setHour(hour)); // the right light from the first picture on
   const material = useMemo(() => (grey ? greyLand() : land(kit.pictures)), [kit, grey]);
@@ -466,8 +468,8 @@ function Whole({ hour, kit, shapes, made, q, look, town, travel, portrait, onRea
         <Land made={made} material={material} away={away} />
         <Forest make={shapes.forest} made={made} grey={grey} town={town} travel={travel} near={q.near} /><Shore make={shapes.shore} made={made} q={q} grey={grey} /><Lake kit={kit} q={q} grey={grey} />
       </group>
-      <Places kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
-      <Explore town={town} travel={travel} onAway={setAway} /><Film q={q} hour={hour} travel={travel} portrait={portrait} onReady={onReady} onSlow={onSlow} />
+      <Places lit={lit} kit={kit} make={shapes.forest} town={town} travel={travel} grey={grey} indoors={indoors} />
+      <Explore town={town} travel={travel} lit={lit} onAway={setAway} /><Film q={q} hour={hour} travel={travel} portrait={portrait} onReady={onReady} onSlow={onSlow} />
     </Away.Provider>
   );
 }
@@ -493,7 +495,7 @@ const guess = (): Tier => {
   return /intel|uhd|iris|radeon\(tm\) graphics|swiftshader|llvmpipe|basic render/i.test(name) ? "medium" : "high";
 };
 
-export default function Valley({ town, travel, hour, portrait, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; hour: Hour; portrait?: Portrait; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
+export default function Valley({ town, travel, hour, lit = null, portrait, base = "/world/", look = "real", tier, onReady = nothing, onTier = nothing }: { town: Built; travel: Travel; hour: Mood; /** What is lit up, for a goal or in a Wrapped. */ lit?: Lit | null; portrait?: Portrait; base?: string; look?: Look; tier?: Tier; onReady?: () => void; onTier?: (t: Tier) => void }) {
   const [failed, setFailed] = useState(() => !canDraw()), [kit, setKit] = useState<Kit>(), [level, setLevel] = useState<Tier>(() => tier ?? guess());
   useEffect(() => { let on = true; let kept: Kit | undefined; load(base).then((k) => { if (on) setKit(kept = k); else k.shop.close(); }, () => on && setFailed(true)); return () => { on = false; kept?.shop.close(); }; }, [base]);
   useEffect(() => onTier(level), [level, onTier]);
@@ -506,7 +508,7 @@ export default function Valley({ town, travel, hour, portrait, base = "/world/",
       // The browser can take the graphics away while the World is open, mostly on phones. Then the list is offered too
       s.gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true });
     }} style={{ touchAction: "none" }} aria-hidden>
-      {kit && <Scene hour={hour} kit={kit} q={q} look={look} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={slower} />}
+      {kit && <Scene hour={hour} lit={lit} kit={kit} q={q} look={look} town={town} travel={travel} portrait={portrait} onReady={onReady} onSlow={slower} />}
     </Canvas>
   );
 }

@@ -11,7 +11,7 @@ export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** 1
 
 const LIGHT = /* glsl */ `
 const vec4 lights[${LIGHTS.length}] = vec4[](${LIGHTS.map((l) => `vec4(${l.map((v) => v.toFixed(3)).join()})`).join()});
-uniform float uTime, uHand, uOpen, uLamps; uniform sampler2D uNoise; uniform vec3 uEye, uPane, uOpenSky;
+uniform float uTime, uHand, uOpen, uLamps, uLit; uniform sampler2D uNoise; uniform vec3 uEye, uPane, uOpenSky;
 // Lamps, a little light thrown back from floor and wood, and the sky through the windows
 vec3 lampsAt(vec3 p, vec3 n){
   vec3 c = mix(vec3(.12, .072, .04), vec3(.085, .064, .052), n.y * .5 + .5);
@@ -40,7 +40,7 @@ vec3 grain(vec2 q, vec3 dark, vec3 light){
 /** `surface` may change: col, n (normal), shade (0..1 how open the spot is), gloss, hard */
 export function indoor(surface: string, uniforms: Record<string, IUniform> = {}) {
   return new ShaderMaterial({
-    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uOpen: hand.uOpen, uPane: air.uPane, uLamps: air.uLamps, uOpenSky: air.uOpenSky, ...uniforms },
+    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uOpen: hand.uOpen, uPane: air.uPane, uLamps: air.uLamps, uOpenSky: air.uOpenSky, uLit: { value: 0 }, ...uniforms },
     vertexShader: `varying vec3 vP, vN, vL, vS; varying vec2 vUv; varying float vMark; varying vec3 vE; attribute float mark;
       #ifdef USE_INSTANCING_COLOR
         varying vec3 vTint;
@@ -59,10 +59,11 @@ export function indoor(surface: string, uniforms: Record<string, IUniform> = {})
       #else
         const vec3 vTint = vec3(1.);
       #endif
-      ${LIGHT} ${Object.entries(uniforms).map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec3"} ${k};`).join("\n")}
+      ${LIGHT} ${Object.entries(uniforms).filter(([k]) => k !== "uLit").map(([k, u]) => `uniform ${(u.value as Texture)?.isTexture ? "sampler2D" : typeof u.value === "number" ? "float" : "vec3"} ${k};`).join("\n")}
       void main(){ vec3 p = vP, n = normalize(vN), e = normalize(vP - vE); if (dot(n, e) > 0.) n = -n; vec3 col = vec3(.5); float shade = 1., gloss = 0., hard = 24.;
         ${surface}
         vec3 c = col * lampsAt(p, n) * shade; if (gloss > 0.) c += gloss * shade * shine(p, n, e, hard) * (.25 + .75 * pow(1. - max(dot(-e, n), 0.), 3.));
+        c += col * vec3(1.9, 1.3, .75) * uLit * shade;
         gl_FragColor = vec4(c, 1.); }`,
   });
 }
@@ -93,7 +94,7 @@ export const floorBoards = () => indoor(`
     col = mix(vec3(.105, .026, .024), vec3(.03, .036, .06), clamp(band, 0., 1.)); col = mix(col, vec3(.34, .22, .1), clamp(fig, 0., 1.) * .7 * step(.19, in_)); col *= .72 + .5 * n2(vP.xz * 9.) ; gloss = 0.; shade = 1.; }`);
 
 /** Cloth and leather. The tint is the cloth, and gilt lines cross the spine. vL is the book's own box, spine towards -x. */
-export const bookCloth = () => indoor(`
+export const bookCloth = (lit?: IUniform) => indoor(`
   float y = vL.y + .5, spine = smoothstep(-.3, -.42, vL.x), kind = fract(vTint.r * 91.7 + vTint.g * 37.3), h = y * vS.y;
   col = vTint * (.8 + .4 * n2(vL.yz * vec2(3., .6) + kind * 7.)); gloss = .035 + .05 * step(.5, kind); hard = 14.;
   float pages = step(.94, abs(n.y)) * step(-.4, vL.x) * step(abs(vL.z), .4); // paper seen from above
@@ -104,4 +105,4 @@ export const bookCloth = () => indoor(`
   col = mix(col, vec3(.05, .028, .02), plate * spine * .85); col = mix(col, vec3(.72, .47, .18), clamp(line, 0., 1.) * spine); gloss += clamp(line, 0., 1.) * spine * .5;
   float word = plate * spine * step(.35, n2(vec2(floor(y * 90.) * .13 + kind, floor(vL.z * 14.) * .21))) * step(abs(fract(y * 14.) - .5), .2) * step(abs(vL.z), .3); col = mix(col, vec3(.6, .42, .2), word);
   col = mix(col, paper, pages);
-  float row = fract((vP.y - .86) / .385); shade = mix(1., .4, smoothstep(.45, .95, row)) * mix(.45, 1., smoothstep(.5, .34, abs(vL.z))) * mix(.35, 1., smoothstep(.35, -.4, vL.x));`);
+  float row = fract((vP.y - .86) / .385); shade = mix(1., .4, smoothstep(.45, .95, row)) * mix(.45, 1., smoothstep(.5, .34, abs(vL.z))) * mix(.35, 1., smoothstep(.35, -.4, vL.x));`, lit ? { uLit: lit } : {});

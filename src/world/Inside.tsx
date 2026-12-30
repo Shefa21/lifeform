@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, type Group, type InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, type Texture, TorusGeometry, Vector2, Vector3 } from "three";
 import { bookCloth, DESK, floorBoards, furniture, hand, HANGING, indoor, roofWood, stoneWall } from "./indoors";
+import { shining } from "./built";
 import { clothOf } from "./objects";
 import { bookAt, LIBRARY, PLAN, SHELF, toLocal } from "./plan";
 import { hallLining, Kit } from "./shapes";
@@ -65,8 +66,8 @@ function room(begun: boolean) {
 
 const local = (e: Entry) => { const part = PLAN.library.spot(e.piece!, sizeOf(e.minutes)).parts[0]; return { p: new Vector3(...toLocal(LIBRARY.at, LIBRARY.turn, part.p)), s: new Vector3(...part.s), turn: part.turn! - LIBRARY.turn }; };
 
-function Books({ books, chosen }: { books: Entry[]; chosen: string | null }) {
-  const ref = useRef<InstancedMesh>(null), room = Math.max(64, Math.ceil(books.length / 128) * 128), box = useMemo(() => new BoxGeometry(1, 1, 1), []), mat = useMemo(() => bookCloth(), []);
+function Books({ books, chosen, lit = false }: { books: Entry[]; chosen: string | null; lit?: boolean }) {
+  const ref = useRef<InstancedMesh>(null), room = Math.max(64, Math.ceil(books.length / 128) * 128), box = useMemo(() => new BoxGeometry(1, 1, 1), []), mat = useMemo(() => bookCloth(lit ? shining : undefined), [lit]);
   useLayoutEffect(() => {
     const mesh = ref.current!, m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0);
     books.forEach((e, i) => {
@@ -152,12 +153,13 @@ function InHand({ entry, travel }: { entry: Entry; travel: Travel }) {
   );
 }
 
-export default function Inside({ travel, books, wall, begun }: { travel: Travel; books: Entry[]; wall: Texture; begun: boolean }) {
+export default function Inside({ travel, books, wall, begun, lit }: { travel: Travel; books: Entry[]; wall: Texture; begun: boolean; /** The entries that are lit up. */ lit?: Set<string> }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => travel.watch(redraw), [travel]);
   const made = useMemo(() => ({ ...room(begun), lining: begun ? null : hallLining(), floor: begun ? null : new PlaneGeometry(23.2, 9.7).rotateX(-Math.PI / 2) }), [begun]);
   const mats = useMemo(() => ({ wall: stoneWall(wall), roof: roofWood(), wood: furniture(), floor: floorBoards(), glow: paper(), leaf: indoor("col = vec3(.66, .57, .42) * (1. - .35 * step(.5, fract(vP.z * 55.)) * step(.35, uvn(vP.xz)));".replace("uvn(vP.xz)", "n2(vP.xz * 3.)")), brass: indoor("col = vec3(.3, .17, .06); gloss = .9; hard = 22.;") }), [wall]);
   useEffect(() => () => { [made.wood, made.glow, made.brass, made.leaf, made.lining?.walls, made.lining?.wood, made.floor].forEach((g) => g?.dispose()); }, [made]);
+  const [dark, bright] = useMemo(() => [books.filter((e) => !lit?.has(e.id)), books.filter((e) => lit?.has(e.id))], [books, lit]);
   const chosen = travel.place === "library" && travel.entry && travel.entry.piece !== null ? travel.entry : null;
   return (
     <group>
@@ -165,7 +167,8 @@ export default function Inside({ travel, books, wall, begun }: { travel: Travel;
       {made.floor && <mesh geometry={made.floor} material={mats.floor} position={[0, 0.51, 0]} />}
       <mesh geometry={made.wood} material={mats.wood} />
       {made.glow && <><mesh geometry={made.brass} material={mats.brass} /><mesh geometry={made.leaf} material={mats.leaf} /><mesh geometry={made.glow} material={mats.glow} /></>}
-      <Books books={books} chosen={chosen?.id ?? null} />
+      <Books books={dark} chosen={chosen?.id ?? null} />
+      {bright.length > 0 && <Books books={bright} chosen={chosen?.id ?? null} lit />}
       {chosen && <InHand key={chosen.id} entry={chosen} travel={travel} />}
     </group>
   );

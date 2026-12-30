@@ -120,7 +120,7 @@ export const panes = () => {
         c *= mix(1., .55 + .6 * book, shelf * .55 * smoothstep(6.5, 4., q.y)) * (.72 + .5 * room);
         vec2 g = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); c *= mix(.62, 1., smoothstep(.0, .06, min(g.x, g.y)));
         // By day the glass is dark, with some sky in it, and only a little of the lamplight behind it shows
-        c = c * 3.1 * uLamps * mix(uLamps, 1., .25) + (.13 * uDay + .12 * uDawn) * skyLight(reflect(normalize(vW - cameraPosition), normalize(vNW)));
+        c = c * 3.1 * max(uHall, uLamps * mix(uLamps, 1., .25)) + (.13 * uDay + .12 * uDawn) * skyLight(reflect(normalize(vW - cameraPosition), normalize(vNW)));
         gl_FragColor = vec4(airAt(c, vW), smoothstep(5., 17., distance(cameraPosition, vW)));
       }`,
   });

@@ -40,8 +40,12 @@ The flat landscape and the 2.5D town prototype were both dropped on December 30,
 5. Real materials for the other places, and real building sites (done, approved on December 30, 2026. See `WORLD-PLACES.md`)
 6. Showing a new piece after saving (built on the branch `valley`)
 7. The new Today page, a view of the valley with the day written across it, and the same look for every other page (done, approved on December 30, 2026, and live from December 31 with the World kept off)
-8. Light by local time (built on the branch `valley`, waiting for the user's OK. See `WORLD-LIGHT.md`)
-9. Later: goals and Wrapped links. The database change is written but not applied
+8. Light by local time (done, approved December 31, 2026. See `WORLD-LIGHT.md`)
+9. Goals that light up their pieces, and Wrapped travelling through the valley (in progress on the branch `valley`)
+10. Asked for by the user on December 31, needs an approved plan first: an optional focus timer. A piece grows while the user focuses, and stopping fills in the minutes of a normal entry, which then stands in the valley. Most entries will not use it
+11. Asked for by the user on December 31, not decided: one or two pictures on an entry, shown in that month's Wrapped. `VISION.md` says no photos, so the user has to change that first. It would need private storage, a database change, and pictures in the export
+
+The World's database change is written but not applied
 
 Rules: separate branch, test database only, and no changes to the live log or its data.
 

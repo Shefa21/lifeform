@@ -32,7 +32,7 @@ export const STARTING: Record<string, { place: PlaceId | null; kind: Kind }> = {
 
 export type Category = { id: string; name: string; place: PlaceId | null; kind: Kind; weeklyTarget: number | null };
 /** `piece` is given once, when the entry first arrives at a place, and is never handed to another entry. */
-export type Entry = { id: string; date: string; text: string; minutes: number | null; categoryId: string; goal: string | null; piece: number | null };
+export type Entry = { id: string; date: string; text: string; minutes: number | null; categoryId: string; goal: string | null; /** Which goal, as names can be the same. */ goalId?: string | null; piece: number | null };
 export type Built = { reach: number; pieces: Entry[] };
 /** `days`: every date with an entry, oldest first. Each grows a grove, and each month among them raises a mountain. */
 export type Town = { places: Partial<Record<PlaceId, Built>>; fog: number; days: Map<string, Entry[]> };

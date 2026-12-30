@@ -60,7 +60,7 @@ export function hewn(a: number, b: number, c: number, stuff: Stuff = "stone") {
 export const fires = { uFire: { value: [0, 1, 2, 3, 4, 5].map(() => new Vector4(0, -999, 0, 1)) } };
 
 const SURFACE = /* glsl */ `
-  int k = int(v_mark + .001); float id = fract(fract(v_mark) * 1.1 + diffuseColor.r * 7.31), tone = diffuseColor.r;
+  int k = int(v_mark + .001); float lamps = max(uLamps, uLit), id = fract(fract(v_mark) * 1.1 + diffuseColor.r * 7.31), tone = diffuseColor.r;
   vec3 T = abs(nW.y) > .97 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), nW)), B = cross(nW, T); vec2 f = vec2(dot(vW, T), dot(vW, B)), q = vM, at = vL.xy + .5;
   if (k == 0) { // round walls and arches: lay the picture flat in eighths of a turn, so it never smears
     float round8 = .7853982, yaw = floor((atan(nW.z, nW.x) + .13) / round8 + .5) * round8, lift = floor((asin(clamp(nW.y, -1., 1.)) + .05) / round8 + .5) * round8;
@@ -110,15 +110,15 @@ const SURFACE = /* glsl */ `
     vec2 s = vec2(q.x / 7., q.y / 4.); float d = uTime * .006, far = .46 + .13 * texture2D(uNoise, vec2(s.x * .22 + d, .3)).r, mid = .3 + .2 * texture2D(uNoise, vec2(s.x * .3 + d * 2., .6)).g, sun = distance(vec2(s.x * 1.75, s.y), vec2(1.12, .63));
     vec3 c = mix(vec3(.95, .62, .38), vec3(.3, .42, .56), smoothstep(.45, 1., s.y)); c += vec3(.5, .3, .12) * smoothstep(.22, .0, sun) + vec3(.6, .5, .3) * smoothstep(.062, .055, sun); c = mix(c, vec3(1., .85, .7), smoothstep(.5, .8, texture2D(uNoise, vec2(s.x * .35 - d, s.y * 1.1)).b) * .22);
     c = mix(c, vec3(.3, .3, .34), smoothstep(.004, -.004, s.y - far)); c = mix(c, vec3(.075, .09, .1), smoothstep(.004, -.004, s.y - mid - .05 * pow(texture2D(uNoise, vec2(s.x * 2.6 + d * 6., .8)).r, 2.) * step(.5, texture2D(uNoise, vec2(s.x * .9 + d * 2., .1)).g)));
-    vec2 m = min(s, 1. - s); c = mix(vec3(dot(c, vec3(.33))), c, 1.35); lit = pow(max(c, 0.), vec3(1.7)) * .6 * smoothstep(.0, .035, min(m.x * 1.75, m.y)) * (.94 + .06 * texture2D(uNoise, f * 3.).r) * uLamps; col = vec3(.03) + .4 * (1. - uLamps);
+    vec2 m = min(s, 1. - s); c = mix(vec3(dot(c, vec3(.33))), c, 1.35); lit = pow(max(c, 0.), vec3(1.7)) * .6 * smoothstep(.0, .035, min(m.x * 1.75, m.y)) * (.94 + .06 * texture2D(uNoise, f * 3.).r) * lamps; col = vec3(.03) + .4 * (1. - lamps);
   } else if (k == 14) {
-    float n = texture2D(uNoise, vec2(f.x * .55, f.y * .4 - uTime * .22)).r, up = clamp(vL.y * 1.2 + .5, 0., 1.); col = vec3(0.); lit = mix(vec3(3.4, 1.5, .42), vec3(1.6, .3, .04), clamp(up + (n - .5) * 1.3, 0., 1.)) * (.7 + .6 * n) * mix(.5, 1., uLamps) * smoothstep(.0, .75, dot(nW, normalize(cameraPosition - vW)));
+    float n = texture2D(uNoise, vec2(f.x * .55, f.y * .4 - uTime * .22)).r, up = clamp(vL.y * 1.2 + .5, 0., 1.); col = vec3(0.); lit = mix(vec3(3.4, 1.5, .42), vec3(1.6, .3, .04), clamp(up + (n - .5) * 1.3, 0., 1.)) * (.7 + .6 * n) * mix(.5, 1., lamps) * smoothstep(.0, .75, dot(nW, normalize(cameraPosition - vW)));
   } else if (k == 15) {
     // A warm room behind old glass: a lamp, curtains drawn back, glazing bars. By day some sky shows in the glass
     float lamp = exp(-dot((at - vec2(.3 + .4 * id, .42)) * vec2(2.2, 2.6), (at - vec2(.3 + .4 * id, .42)) * vec2(2.2, 2.6))), curtain = smoothstep(.27 - .1 * at.y * at.y, .2 - .1 * at.y * at.y, min(at.x, 1. - at.x)); vec2 bar = abs(at - vec2(.5, .52)) * vS.xy;
     vec3 c = mix(vec3(.75, .24, .06), vec3(2.6, 1.3, .5), lamp) * (.75 + .35 * texture2D(uNoise, at * .4 + id).r); c = mix(c, vec3(1.15, .5, .2) * (.6 + .5 * texture2D(uNoise, vec2(at.x * 2.2 + id, .4)).r), curtain * .75);
     float edge = min(min(at.x, 1. - at.x) * vS.x, min(at.y, 1. - at.y) * vS.y), frame = max(step(min(bar.x, bar.y), .018), step(edge, .045)); if (abs(vL.z) < .45) frame = 1.;
-    c = c * pow(uLamps, 2.2) + (.13 * uDay + .12 * uDawn) * skyLight(reflect(normalize(vW - cameraPosition), nW)); lit = c * (1. - frame); col = mix(vec3(.0), vec3(.3, .27, .22), frame);
+    c = c * pow(lamps, 2.2) + (.13 * uDay + .12 * uDawn) * skyLight(reflect(normalize(vW - cameraPosition), nW)); lit = c * (1. - frame); col = mix(vec3(.0), vec3(.3, .27, .22), frame);
   } else if (k == 16) {
     // Cloth covers, with the spine towards -x and gilt lines across it
     vec3 c = id < .14 ? vec3(.102, .014, .012) : id < .28 ? vec3(.017, .05, .028) : id < .42 ? vec3(.014, .028, .074) : id < .56 ? vec3(.146, .07, .016) : id < .7 ? vec3(.068, .034, .018) : id < .84 ? vec3(.024, .08, .086) : vec3(.25, .16, .06);
@@ -132,14 +132,15 @@ const SURFACE = /* glsl */ `
     col = mix(col, ink, smoothstep(.004, -.004, at.y - hill)); float row = fract(at.y * 26.), words = step(at.y, .15) * step(.05, at.y) * step(row, .5) * step(.18, texture2D(uNoise, vec2(at.x * .9 + id, floor(at.y * 26.) * .31)).r - .15) * step(abs(at.x - .5), .36); col = mix(col, vec3(.55, .49, .38), words);
     vec2 e = min(at, 1. - at) * vS.xy; if (min(e.x, e.y) < .018 || abs(vL.z) < .45) col = vec3(.5, .46, .38); col *= .8 + .3 * fine.r;
   } else if (k == 18) {
-    col = vec3(.6, .5, .36); lit = vec3(1.25, .5, .14) * smoothstep(-.35, .5, vL.y) * .7 * uLamps;
+    col = vec3(.6, .5, .36); lit = vec3(1.25, .5, .14) * smoothstep(-.35, .5, vL.y) * .7 * lamps;
   } else if (k == 19) {
-    float face = max(dot(nW, normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vL.y * 4.) - .5)); col = vec3(.05) + vec3(.6, .6, .5) * (1. - uLamps) * rib; lit = mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), face * face) * rib * (1. - .25 * vL.y) * uLamps; // by day it is mostly paper
+    float face = max(dot(nW, normalize(cameraPosition - vW)), 0.), rib = .86 + .14 * smoothstep(.1, .3, abs(fract(vL.y * 4.) - .5)); col = vec3(.05) + vec3(.6, .6, .5) * (1. - lamps) * (1. - 1.3 * uNight * (1. - uLit)) * rib; lit = mix(vec3(.95, .25, .045), vec3(2.7, 1.12, .34), face * face) * rib * (1. - .25 * vL.y) * lamps; // by day it is mostly paper
   } else {
     vec2 r = abs(vec2(q.x, q.y)); float band = step(.5, fract(q.x * 3.1)) * step(.3, fract(q.y * 6.)), dia = step(abs(fract(q.x * 1.6) - .5) + abs(fract(q.y * 1.9) - .5), .3); col = mix(vec3(.085, .027, .022), mix(vec3(.036, .045, .075), vec3(.36, .25, .13), band), dia) * (.7 + .5 * texture2D(uNoise, f * 5.).r);
   }
   for (int i = 0; i < 6; i++) { if (uFire[i].y < -900.) continue; vec3 d = uFire[i].xyz - vW; float r = length(d), a = max(0., 1. - r / uFire[i].w); lit += col * vec3(1., .52, .22) * 3.2 * mix(.3, 1., uLamps) * a * a * (max(dot(nW, d) / max(r, .01) * .75 + .25, 0.) + .35 * max(-nW.y, 0.)) / (1. + r * r * .12) * (1. + .05 * sin(uTime * 2.3 + float(i) * 4.)); }
   lit += col * skyLight(vec3(0., 1., 0.)) * (.45 * max(-nW.y, 0.) + .16 * (1. - abs(nW.y))); // light thrown back from the floor
+  if (k != 14 && k != 13 && k != 15 && k != 19) lit += col * vec3(2.3, 1.45, .7) * uLit;
   if (k != 14 && k != 13 && k != 19) { col *= 1. + .5 * uPick; lit += col * vec3(1.1, .78, .5) * uPick; }
   if (!gl_FrontFacing) { nW = vec3(0., 1., 0.); wet = 0.; lit = vec3(0.); col = vec3(.3, .27, .235) * (.7 + .6 * texture2D(uNoise, vW.xz * .4).r); }
   diffuseColor.rgb = col;`;
@@ -147,4 +148,7 @@ const SURFACE = /* glsl */ `
 /** How warm the piece you are looking at is. It comes up slowly, so that nothing flashes. */
 export const chosen = { value: 1 };
 /** `picked`: the piece you are looking at, a little warmer and brighter than the rest. */
-export const built = (p: Pictures, picked = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: picked ? chosen : { value: 0 }, uFire: fires.uFire }, {}, "attribute float mark;");
+/** How far the lights of a goal have come up: 0 to 1. */
+export const shining = { value: 1 };
+/** `lit`: a piece that is lit up for a goal. Everything else has its lamps turned down. */
+export const built = (p: Pictures, picked = false, lit = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: picked ? chosen : { value: 0 }, uLit: lit ? shining : { value: 0 }, uFire: fires.uFire }, {}, "attribute float mark;");

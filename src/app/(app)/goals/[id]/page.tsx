@@ -16,7 +16,7 @@ const PAGE = 100;
 export default async function GoalPage({ params, searchParams }: PageProps<"/goals/[id]">) {
   const { id } = await params;
   const { show } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, worldOn } = await requireUser();
   if (!idSchema.safeParse(id).success) notFound();
   const limit = Math.min(Math.max(Number(show) || PAGE, PAGE), 1000);
 
@@ -71,7 +71,10 @@ export default async function GoalPage({ params, searchParams }: PageProps<"/goa
         ) : null}
       </dl>
 
-      <Link href={`/goals/${id}/edit`} className="button-quiet mt-4">Edit goal</Link>
+      <div className="mt-4 flex flex-wrap gap-x-6">
+        <Link href={`/goals/${id}/edit`} className="button-quiet">Edit goal</Link>
+        {worldOn && total.activity_count > 0 ? <Link href={`/world?goal=${id}`} className="button-quiet" prefetch={false}>See it in your valley</Link> : null}
+      </div>
 
       {activities.length > 0 ? (
         <section className="mt-10" aria-labelledby="activities">

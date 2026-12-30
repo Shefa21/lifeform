@@ -22,6 +22,7 @@ export const air = {
   uDawn: { value: 0 }, uDay: { value: 0 }, uNight: { value: 0 }, // 1 at first light, 1 around noon, 1 under the stars. All 0 is the evening. See light.ts
   uLamps: { value: 1 }, // how strong lamps look beside the light of the sky
   uPane: { value: new Color(0.075, 0.1, 0.17) }, uOpenSky: { value: new Color(1, 1, 1) }, // what a room gets from outside: through its windows, or while it has no roof
+  uHall: { value: 0 }, // 1 when some of the lit pieces are books in the library: then its windows are lit too
   uEyes: { value: 0 }, // 1 when eyes have got used to the dark, close to something at night
   uVisit: { value: new Vector4(9999, 0, 9999, 0) }, // where the trees being visited stand: they are drawn whole, so their pictures step aside
   uCut: { value: 0.06 }, // how much of a leaf's soft edge is kept. Without smoothing, edges are cut hard
@@ -29,7 +30,7 @@ export const air = {
 } satisfies Record<string, IUniform>;
 
 export const AIR = /* glsl */ `
-uniform float uTime, uThick, uSky, uCalm, uCut, uDawn, uDay, uNight, uLamps, uEyes;
+uniform float uTime, uThick, uSky, uCalm, uCut, uDawn, uDay, uNight, uLamps, uEyes, uHall;
 uniform vec3 uSunDir, uSunCol, uGlowDir, uHazeCool, uHazeWarm, uPane;
 uniform vec3 uSH[9];
 uniform vec4 uLamp[${LAMPS}];
@@ -139,11 +140,11 @@ export function solid(surface: string, uniforms: Record<string, IUniform> = {}, 
 
 // Leaves, needles, grass, petals. Thin, two-sided, moved by the wind. Not lit by the shadow map: their own shade is stored in colour.
 // Geometry carries: position, normal, uv, color (tint x shade). Without a map, uv.x says how far the instance tint applies and uv.y how far up it is.
-export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean; thin?: number; tone?: number; sway?: number; gloss?: number; capture?: "colour" | "normal" }) {
+export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean; thin?: number; tone?: number; sway?: number; gloss?: number; /** Lit up for a goal. */ lit?: IUniform; capture?: "colour" | "normal" }) {
   const m = new ShaderMaterial({
     side: DoubleSide,
-    defines: { ...(opts.map ? { MAPPED: 1 } : {}), ...(opts.flat ? { FLAT: 1 } : {}), ...(opts.capture ? { [opts.capture === "colour" ? "CAPTURE_COLOUR" : "CAPTURE_NORMAL"]: 1 } : {}) },
-    uniforms: { ...air, uMap: { value: opts.map ?? null }, uNormals: { value: opts.normals ?? null }, uThin: { value: opts.thin ?? 0.5 }, uTone: { value: opts.tone ?? 1 }, uSway: { value: opts.sway ?? 0 }, uGloss: { value: opts.gloss ?? 0 }, uKeyDir: key.dir, uKeyCol: key.col },
+    defines: { ...(opts.map ? { MAPPED: 1 } : {}), ...(opts.flat ? { FLAT: 1 } : {}), ...(opts.lit ? { LIT: 1 } : {}), ...(opts.capture ? { [opts.capture === "colour" ? "CAPTURE_COLOUR" : "CAPTURE_NORMAL"]: 1 } : {}) },
+    uniforms: { ...air, uMap: { value: opts.map ?? null }, uNormals: { value: opts.normals ?? null }, uThin: { value: opts.thin ?? 0.5 }, uTone: { value: opts.tone ?? 1 }, uSway: { value: opts.sway ?? 0 }, uGloss: { value: opts.gloss ?? 0 }, uLit: opts.lit ?? { value: 0 }, uKeyDir: key.dir, uKeyCol: key.col },
     vertexShader: /* glsl */ `
       attribute vec3 color; attribute vec4 aux; // aux: instance tint, then evening sun
       attribute vec3 edge, along; uniform float uFine;
@@ -182,7 +183,7 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vW, vN, vC; varying vec2 vUv; varying vec4 vAux; varying vec3 vR, vF;
-      uniform sampler2D uMap, uNormals; uniform float uThin, uGloss, uTone; uniform vec3 uKeyDir, uKeyCol;
+      uniform sampler2D uMap, uNormals; uniform float uThin, uGloss, uTone, uLit; uniform vec3 uKeyDir, uKeyCol;
       ${AIR}
       void main(){
         vec3 n = normalize(vN), c = vC; float a = 1., thin = uThin;
@@ -221,6 +222,9 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
         vec3 light = skyLight(n) * .95 + uKeyCol * (max(facing * .7 + .3, 0.) * .9 + thin * .5 * max(-facing, 0.)) + uSunCol * vAux.a * (max(s * .75 + .25, 0.) + thin * .3 * max(-s, 0.)) + lampLight(vW, n, .35 + thin * .6);
         c *= uTone; vec3 col = c * light;
         col += c * thin * uHazeWarm * 1.3 * pow(max(dot(e, uGlowDir), 0.), 2.); // sky shining through from behind
+        #ifdef LIT
+          col += c * vec3(2.6, 1.55, .7) * uLit * (.55 + .45 * n.y);
+        #endif
         #ifdef MAPPED
           float full = 1.;
         #else

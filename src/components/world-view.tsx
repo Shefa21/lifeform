@@ -7,6 +7,7 @@ import { Component, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { isKept, keepPictures, signOf } from "@/lib/own-valley";
 import { isOpen, parsePeriod } from "@/lib/periods";
 import type { WorldData } from "@/lib/world";
+import type { WorldGoal } from "@/lib/world-goals";
 import { localHour } from "@/lib/dates";
 import { hourOf, type Hour } from "@/lib/today";
 import { develop, grab, pack, type Shape } from "@/world/still";
@@ -65,7 +66,7 @@ const onClock = (look: () => void) => {
 const forget = () => window.history.replaceState(null, "", "/world");
 
 /** `fresh`: an entry to go to. One that was just saved is set down in front of the user; one that is `standing` was tapped on Today. */
-export function WorldView({ userId, data, today, timeZone, fresh, standing }: { userId: string; data: WorldData; today: string; timeZone: string; fresh?: string; standing?: boolean }) {
+export function WorldView({ goals, goal, userId, data, today, timeZone, fresh, standing }: { goals: WorldGoal[]; /** A goal to light up from the start. */ goal?: string; userId: string; data: WorldData; today: string; timeZone: string; fresh?: string; standing?: boolean }) {
   const router = useRouter(), town = useMemo(() => townOf(data, today), [data, today]);
   const light = () => hourOf(localHour(new Date(), timeZone)), hour = useSyncExternalStore(onClock, light, light);
   // Decided once, when the World opens
@@ -76,6 +77,9 @@ export function WorldView({ userId, data, today, timeZone, fresh, standing }: { 
         <World
           town={town}
           hour={hour}
+          goals={goals}
+          goal={goal}
+          onGoal={(id) => router.push(`/goals/${id}`)}
           portrait={portrait}
           fresh={fresh}
           standing={standing}

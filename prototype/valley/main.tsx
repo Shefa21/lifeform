@@ -5,7 +5,7 @@ import type { Look, Tier } from "../../src/world/Valley";
 import { HOURS, setHour, type Hour } from "../../src/world/light";
 import { develop, pack, STILLS, type Shape } from "../../src/world/still";
 import World from "../../src/world/World";
-import { saved, towns, WORDS } from "./sample";
+import { goalsOf, saved, towns, WORDS } from "./sample";
 
 // The address after # picks what to show, for example #half,grey,low
 const words = location.hash.slice(1).split(","), has = <T extends string>(...list: T[]) => list.find((w) => words.includes(w));
@@ -21,7 +21,7 @@ function Page() {
   const say = (what: string) => { setNote(`In the app, this opens ${what}. These entries are made up.`); setTimeout(() => setNote(""), 5000); };
   return (
     <>
-      <World town={town} hour={hour} fresh={fresh} base="./world/" look={look} tier={tier} opens={(m) => (m === [...town.days.keys()].pop()?.slice(0, 7) && !ends([...town.days.keys()].pop()!) ? last(m) : null)} onEdit={() => say("the entry to edit")} onDay={() => say("that day in the log")} onMonth={() => say("that month's Wrapped")} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
+      <World goals={goalsOf(town)} goal={goalsOf(town).find((g) => words.includes(`goal=${encodeURIComponent(g.id)}`))?.id} onGoal={() => say("that goal")} town={town} hour={hour} fresh={fresh} base="./world/" look={look} tier={tier} opens={(m) => (m === [...town.days.keys()].pop()?.slice(0, 7) && !ends([...town.days.keys()].pop()!) ? last(m) : null)} onEdit={() => say("the entry to edit")} onDay={() => say("that day in the log")} onMonth={() => say("that month's Wrapped")} onTier={(t) => { document.documentElement.dataset.tier = t; }} onTravel={expose} onReady={() => { document.documentElement.dataset.ready = "1"; }} />
       <div className="years" role="group" aria-label="How full the valley is">{YEARS.map(([id, name]) => <button key={id} aria-pressed={id === year} onClick={() => { setYear(id); setTown(towns[id]()); }}>{name}</button>)}</div>
       <div className="years hours" role="group" aria-label="Time of day">{HOURS.map((h) => <button key={h} aria-pressed={h === hour} onClick={() => turn(h)}>{h[0].toUpperCase() + h.slice(1)}</button>)}</div>
       <div className="add">{adding && <ul>{WORDS.map((name) => <li key={name}><button onClick={() => add(name)}>{name}</button></li>)}</ul>}<button aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "Save an entry"}</button></div>

@@ -3,20 +3,21 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
 import { air } from "./air";
+import { toward, type Lit } from "./lit";
 import { groveOf } from "./nature";
 import { PLAN } from "./plan";
 import { PLACE_IDS, sizeOf, type Entry, type Town } from "./town";
 import type { Aim, Travel } from "./travel";
 
-const v = new Vector3();
+const v = new Vector3(), HOME_TALL = { yaw: 0.012, pitch: 0.098 }, HOME_WIDE = { yaw: 0.05, pitch: 0.112 };
 const pointer = (el: HTMLElement, kind: string) => { el.style.cursor = kind; };
 const ZOOMS = { tall: [56, 70, 68, 60], wide: [42, 44, 50, 42] };
 // How far you can look around at each stop: sideways and up or down
 const REACH: Record<string, [number, number]> = { valley: [0.62, 0.16], place: [0.8, 0.35], inside: [1.25, 0.5], piece: [0.3, 0.25], day: [0.7, 0.3], month: [0.6, 0.2] };
 
-export default function Explore({ town, travel, onAway }: { town: Town; travel: Travel; onAway: (away: boolean) => void }) {
+export default function Explore({ town, travel, lit, onAway }: { town: Town; travel: Travel; lit: Lit | null; onAway: (away: boolean) => void }) {
   const { gl, size, invalidate, camera } = useThree();
-  const look = useRef({ x: 0, y: 0, tx: 0, ty: 0, away: false });
+  const look = useRef({ x: 0, y: 0, tx: 0, ty: 0, away: false, slow: false });
 
   useEffect(() => {
     const el = gl.domElement, fingers = new Map<number, [number, number]>(), tall = size.width < size.height;
@@ -87,6 +88,7 @@ export default function Explore({ town, travel, onAway }: { town: Town; travel: 
     };
     const turn = (dx: number, dy: number) => {
       const l = look.current, r = REACH[travel.stop], fov = ((camera as PerspectiveCamera).fov * Math.PI) / 180;
+      l.slow = false;
       l.tx = Math.max(-r[0], Math.min(r[0], l.tx + (dx / size.height) * fov * 1.15));
       l.ty = Math.max(-r[1], Math.min(r[1], l.ty + (dy / size.height) * fov * 1.15));
       invalidate();
@@ -130,15 +132,19 @@ export default function Explore({ town, travel, onAway }: { town: Town; travel: 
     const stopTouch = (e: Event) => e.preventDefault(); // keeps the phone from zooming the page instead
     pointer(el, "grab");
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("gesturestart", stopTouch); addEventListener("keydown", press);
-    travel.setHome({ yaw: tall ? 0.012 : 0.05, pitch: tall ? 0.098 : 0.112 });
+    travel.setHome(tall ? HOME_TALL : HOME_WIDE);
     return () => { clearTimeout(resting); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("wheel", wheel); el.removeEventListener("gesturestart", stopTouch); removeEventListener("keydown", press); };
   }, [gl, size, invalidate, camera, travel, town]);
 
   // Looking around starts afresh at every stop
-  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop + travel.place + travel.look?.date + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; } }); }, [travel]);
+  useEffect(() => { let was = ""; return travel.watch(() => { const now = travel.stop + travel.place + travel.look?.date + travel.entry?.id; if (now !== was) { was = now; look.current.tx = look.current.ty = 0; look.current.slow = false; } }); }, [travel]);
+
+  // When a goal lights up, turn to where most of it is
+  const tall = size.width < size.height, half = Math.atan(Math.tan((ZOOMS[tall ? "tall" : "wide"][0] * Math.PI) / 360) * (size.width / size.height));
+  useEffect(() => { const l = look.current; if (!lit || travel.stop !== "valley" || travel.pose) return; l.tx = toward(lit, tall ? HOME_TALL.yaw : HOME_WIDE.yaw, half, REACH.valley[0]); l.ty = 0; l.slow = true; invalidate(); }, [lit, travel, half, tall, invalidate]);
 
   useFrame((state, dt) => {
-    const cam = state.camera as PerspectiveCamera, tall = size.width < size.height, l = look.current, ease = travel.still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 8), at = travel.step(dt);
+    const cam = state.camera as PerspectiveCamera, l = look.current, ease = travel.still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * (l.slow ? 1.6 : 8)), at = travel.step(dt);
     l.x += (l.tx - l.x) * ease; l.y += (l.ty - l.y) * ease;
     const zooms = ZOOMS[tall ? "tall" : "wide"], kinds = travel.last === 3 || PLAN[travel.place ?? "table"].inside ? [0, 1, 2, 3] : [0, 1, 3, 3], i = Math.floor(travel.s), a = zooms[kinds[i]], b = zooms[kinds[Math.min(3, i + 1)]], fov = travel.pose?.fov ?? a + (b - a) * (travel.s - i);
     if (Math.abs(cam.fov - fov) > 0.001) { cam.fov = fov; cam.updateProjectionMatrix(); }

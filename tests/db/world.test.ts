@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { worldSchema } from "@/lib/world";
+import { goalsInWorld } from "@/lib/world-goals";
 import { build, fogOf, PLACE_IDS, STARTING, type Category, type Entry, type PlaceId } from "@/world/town";
 import { createUser, deleteUsers, visitor, type TestUser } from "./setup";
 
@@ -90,6 +91,18 @@ describe("where things stand", () => {
     const w = await world(v);
     expect(new Set(w.entries.map((e) => e.piece)).size).toBe(1200);
     expect(w.entries.find((e) => e.text === "t0")!.goal).toBe("পরীক্ষা");
+  });
+  it("knows which goal each entry belongs to, also with two goals of one name and more than a thousand entries", async () => {
+    const v = await createUser(), other = await createUser();
+    const goals = (await v.db.from("goals").insert([1, 2, 3].map(() => ({ name: "Same", starting_point: "x" }))).select("id")).data!.map((g) => g.id as string);
+    await add(other, "Rest", "not mine", { goal_id: (await other.db.from("goals").insert({ name: "Same", starting_point: "x" }).select("id").single()).data!.id });
+    const rows = Array.from({ length: 1300 }, (_, i) => ({ local_date: "2027-01-05", text: `t${i}`, category_id: v.category("Rest"), minutes: i === 1 ? null : 1, goal_id: i < 1100 ? goals[0] : i < 1103 ? goals[1] : null }));
+    expect((await v.db.from("activities").insert(rows)).error).toBeNull();
+    const { data, goals: shown } = await goalsInWorld(v.db, (await world(v)) as Parameters<typeof goalsInWorld>[1]);
+    expect(data.entries.filter((e) => e.goalId === goals[0])).toHaveLength(1100);
+    expect(data.entries.filter((e) => e.goalId === goals[1]).map((e) => e.text).sort()).toEqual(["t1100", "t1101", "t1102"]);
+    // The third has nothing to light up
+    expect(shown.map((g) => [g.id, g.text]).sort()).toEqual([[goals[0], "18h 19m · 1,100 activities, 1 without minutes"], [goals[1], "3m · 3 activities"]].sort());
   });
 });
 

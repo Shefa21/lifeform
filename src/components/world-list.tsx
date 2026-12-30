@@ -2,11 +2,12 @@ import Link from "next/link";
 import { formatDate } from "@/lib/dates";
 import { formatMinutes, shortMinutes } from "@/lib/minutes";
 import type { WorldData } from "@/lib/world";
+import type { WorldGoal } from "@/lib/world-goals";
 import { isOpen, parsePeriod } from "@/lib/periods";
 import { monthsOf, PLACE_IDS, PLACES, townOf } from "@/world/town";
 
 /** The same places and pieces as the valley, in words. */
-export function WorldList({ data, today }: { data: WorldData; today: string }) {
+export function WorldList({ data, goals, today }: { data: WorldData; goals: WorldGoal[]; today: string }) {
   const town = townOf(data, today), { fog } = data, months = [...monthsOf(town.days.keys()).keys()].reverse(), nameOf = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const built = PLACE_IDS.filter((id) => town.places[id]);
   const heavy = fog.filter((f) => f.minutes > 0 || f.withoutMinutes > 0);
@@ -41,6 +42,21 @@ export function WorldList({ data, today }: { data: WorldData; today: string }) {
           );
         })}
       </div>
+      {goals.length ? (
+        <>
+          <h2 className="mt-10 opacity-80">Goals</h2>
+          <ul className="mt-3">
+            {goals.map((g) => (
+              <li key={g.id}>
+                <Link href={`/goals/${g.id}`} prefetch={false} className="block py-2.5 hover:text-white">
+                  <span className="block text-lg break-words">{g.name}</span>
+                  <span className="hint">{g.text}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {months.length ? <h2 className="mt-10 opacity-80">Mountains and trees</h2> : null}
       <div className="mt-3 empty:hidden">
         {months.map((m) => {

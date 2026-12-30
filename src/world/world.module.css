@@ -13,7 +13,12 @@
 .button:disabled { opacity: 0.4; cursor: default; }
 .title { margin: 0; display: flex; gap: 12px; align-items: baseline; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
 .title b { font-family: var(--say, sans-serif); font-size: 26px; font-weight: 800; }
-.places { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; }
+.goal { margin: 0; max-width: min(620px, 100%); text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.goal b { display: block; font: 800 clamp(30px, 8vw, 46px)/1.05 var(--say, sans-serif); text-wrap: balance; overflow-wrap: anywhere; }
+.goal b:lang(bn) { line-height: 1.25; }
+.goal span { display: block; margin-top: 6px; font-size: 18px; }
+.places { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: min(520px, 100%); max-height: 50vh; overflow-y: auto; pointer-events: auto; }
+.places button { max-width: 100%; text-align: left; line-height: 1.2; overflow-wrap: anywhere; }
 .card { box-sizing: border-box; width: min(440px, 100%); padding: 16px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.86); user-select: text; -webkit-user-select: text; }
 .card p { margin: 0 0 4px; color: #d5d4de; }
 .card .text { margin-bottom: 8px; font-family: var(--say, sans-serif); font-weight: 800; font-size: 26px; line-height: 1.12; color: #fff; overflow-wrap: anywhere; max-height: 34vh; overflow-y: auto; }
@@ -22,5 +27,6 @@
 .said span { overflow-wrap: anywhere; min-width: 0; }
 .said small { flex: none; font-size: 15px; color: #b9b8c6; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pair { display: flex; gap: 8px; }
+.pair { display: flex; flex-wrap: wrap; gap: 8px; }
+.pair button { white-space: nowrap; }
 @media (min-width: 900px) { .bottom, .top { left: 28px; } .bottom { bottom: 28px; } .top { top: 24px; } }
