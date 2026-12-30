@@ -79,8 +79,9 @@ describe("visiting a day or a month", () => {
     }
     return null;
   }
-  it("never flies through a wall or the ground, for all 366 trees", () => {
-    expect(all.map((i) => hits(`day ${i}`, route({ ...groveSight(i, 0), stop: "day" }, null, home), i)).filter(Boolean)).toEqual([]);
+  // In four parts: together they take about five seconds, the most one test may take
+  it.each([0, 1, 2, 3])("never flies through a wall or the ground, for all 366 trees (part %i of 0 to 3)", (part) => {
+    expect(all.filter((i) => i % 4 === part).map((i) => hits(`day ${i}`, route({ ...groveSight(i, 0), stop: "day" }, null, home), i)).filter(Boolean)).toEqual([]);
   });
   it("never flies through a wall or the ground, for all mountains", () => {
     for (const range of [0, 1]) for (let m = 0; m < 12; m++) expect(hits(`month ${m} range ${range}`, route({ ...peakSight(m, range, 1), stop: "month" }, null, home))).toBeNull();

@@ -29,11 +29,11 @@ const Away = createContext(false);
 // ---- Quality: starts from a guess, then steps down if frames come too slowly ----
 export type Tier = "high" | "medium" | "low" | "lowest";
 const TIERS = {
-  high: { dpr: 2, pixels: 2e6, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, near: 78, shadow: 2048, calm: false, rows: 1 },
-  medium: { dpr: 1.4, pixels: 9e5, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, near: 70, shadow: 2048, calm: false, rows: 2 },
-  low: { dpr: 1, pixels: 5e5, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, near: 50, shadow: 1024, calm: true, rows: 2 },
+  high: { dpr: 2, pixels: 2e6, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, near: 74, shadow: 2048, calm: false, rows: 1 },
+  medium: { dpr: 1.4, pixels: 9e5, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, near: 46, shadow: 2048, calm: false, rows: 2 },
+  low: { dpr: 1, pixels: 5e5, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, near: 40, shadow: 1024, calm: true, rows: 2 },
   // The same as low, drawn smaller and enlarged
-  lowest: { dpr: 0.72, pixels: 3e5, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, near: 42, shadow: 1024, calm: true, rows: 2 },
+  lowest: { dpr: 0.72, pixels: 3e5, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, near: 40, shadow: 1024, calm: true, rows: 2 },
 };
 const ORDER: Tier[] = ["high", "medium", "low", "lowest"];
 type Quality = (typeof TIERS)[Tier];

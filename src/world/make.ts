@@ -210,7 +210,7 @@ function shoreOf(wide: number, life: Life, groves: Grove[], taken: string) {
   for (const [cx, cz, w, n] of beds) for (let i = 0; i < n; i++) { const [a, b] = spread(w), x = cx + a, z = cz + b, y = height(x, z), far = cz < -20, one: Spot = { x, y, z, s: (0.26 + Math.pow(r(), 1.3) * 0.62) * (far ? 1.4 : 1), wide: (far ? 1.3 : 0.85) + r() * 0.35, turn: r() * 6.3, tilt: (r() - 0.5) * 0.14, tint: COLOURS[(r() * 6) | 0] }; if (y > 0.1 && lives(x, z)) lupins[i % 3].push(one); }
   for (let i = 0; i < 74; i++) { const [a, b] = spread(0.62), left = i % 5 < 3, x = (left ? -0.8 : 2.9) + a * (left ? 1.2 : 1.6), z = (left ? -2.9 : -4.1) + b, y = height(x, z), one: Spot = { x, y, z, s: 0.12 + r() * 0.13, wide: 0.55 + r() * 0.2, turn: (r() - 0.5) * 3.4, tilt: (r() - 0.5) * 0.5, tint: [1, 1, 1] }; if (y > 0.1 && lives(x, z)) daisies[i % 3].push(one); }
   // Flowers at the foot of every tree that can be seen from the shore
-  for (const g of groves) if (!g.year && Math.hypot(g.x, g.z) < 66) for (const p of posy(g, 9)) lupins[(g.index + lupins[0].length) % 3].push(p);
+  for (const g of groves) if (!g.year && Math.hypot(g.x, g.z) < 52) for (const p of posy(g, 7)) lupins[(g.index + lupins[0].length) % 3].push(p);
   // Small stones need little detail, and what this screen can never show is left out
   for (const list of rocks) for (let i = list.length - 1; i >= 0; i--) if (list[i].s < 0.13 || list[i].s < -list[i].z * 0.014) pebbles[i % 3].push(...list.splice(i, 1));
   const seen = (p: Spot) => bearing(p) < wide * 0.62 + 2.2 / Math.hypot(p.x, p.z), all = (l: Spot[][]) => l.map((list) => crowd(list, seen));
