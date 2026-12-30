@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { shortMinutes } from "@/lib/minutes";
 import { forgetPictures, isKept, keepPictures, pictureKey, showPicture, signOf } from "@/lib/own-valley";
-import { hourOf, HOURS, isBangla, sizeFor, stageOf } from "@/lib/today";
+import { pieceFromId, hourOf, HOURS, isBangla, sizeFor, stageOf } from "@/lib/today";
 import { paints } from "@/lib/story-colours";
 import { pictureOf, scaleOf } from "@/world/objects";
 import { brightness } from "@/world/still";
@@ -81,5 +81,16 @@ describe("the picture of your own valley", () => {
     keepPictures(s, "me", "tall", "x", four);
     show(img); expect(img.src).toBe("data:day");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("before the World has numbered an entry", () => {
+  it("gives it one fixed piece, whatever else is logged", () => {
+    const id = "0b6f0c1e-7a53-4f0e-9a3c-2f1d5e8b7c4a";
+    expect(pieceFromId(id)).toBe(pieceFromId(id));
+    for (let i = 0; i < 200; i++) {
+      const piece = pieceFromId(crypto.randomUUID());
+      expect(Number.isInteger(piece) && piece >= 0 && piece < 1000).toBe(true);
+    }
   });
 });

@@ -39,7 +39,7 @@ The flat landscape and the 2.5D town prototype were both dropped on December 30,
 4. The empty start: a tree for each logged day, a mountain for each month (done, approved on December 30, 2026, with buildings that begin as low walls. See `WORLD-START.md`)
 5. Real materials for the other places, and real building sites (done, approved on December 30, 2026. See `WORLD-PLACES.md`)
 6. Showing a new piece after saving (built on the branch `valley`)
-7. The new Today page, a view of the valley with the day written across it, and the same look for every other page (built on the branch `valley`)
+7. The new Today page, a view of the valley with the day written across it, and the same look for every other page (done, approved on December 30, 2026, and live from December 31 with the World kept off)
 8. Later: light by local time, goals and Wrapped links. The database change is written but not applied
 
 Rules: separate branch, test database only, and no changes to the live log or its data.

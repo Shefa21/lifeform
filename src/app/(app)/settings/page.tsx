@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExportButton, SignOutButton, TimeZoneSelect, WorldSwitch } from "@/components/settings-controls";
 import { requireUser } from "@/lib/supabase";
+import { WORLD_READY } from "@/lib/world-ready";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -17,7 +18,7 @@ export default async function SettingsPage() {
           <span className="say block text-[2.1rem]">Categories</span>
           <span className="mt-1.5 block">Rename, hide or add{worldOn ? ", and choose what they build" : ""}</span>
         </Link>
-        <WorldSwitch on={worldOn} />
+        {WORLD_READY ? <WorldSwitch on={worldOn} /> : null}
         <TimeZoneSelect timeZone={timeZone} zones={zones} />
         <ExportButton timeZone={timeZone} />
         <SignOutButton userId={id} />

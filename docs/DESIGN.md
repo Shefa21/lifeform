@@ -1,6 +1,6 @@
 # LIFEFORM: design
 
-STATUS: APPROVED (December 30, 2026), for every page: the Today style, with Anek as the only type. It is built on the branch `valley`. The live app keeps its first look until that branch goes live.
+STATUS: APPROVED (December 30, 2026), for every page: the Today style, with Anek as the only type. Live since December 31, 2026, without the World. The World's own screens are in the code but turned off (`WORLD_READY`) until it is ready.
 
 ## Main idea
 Today is a view of your valley right now, with what you did written across it. The picture and your own sentences are the design. Everything else is small and quiet. The other pages are the same place: less sky, more water, and the words you gave your goals and categories.
@@ -31,7 +31,7 @@ Today is a view of your valley right now, with what you did written across it. T
 - The date is small, with arrows to other days. Tapping it opens a calendar
 - The sentences are the largest thing on the page. Fewer and shorter ones are larger. A word is never broken
 - Beside each sentence stands the object it made in the World, larger for more minutes. No minutes is the smallest. An entry without a place shows the tree of its day
-- Tapping the object goes to it in the valley. Tapping the text edits the entry. With the World off, objects are shown but lead nowhere
+- Tapping the object goes to it in the valley. Tapping the text edits the entry. With the World off, objects are shown but lead nowhere. Until its tables are live, a starting category shows the object of its own place, and any other shows the tree
 - After saving, the new object comes down onto the water beside its sentence
 - One line at the bottom, "What did you do?". It is the real text field, so the keyboard opens at once and the rest of the form opens around it
 - Tabs are plain words over the water. On a laptop they stand on the left under the date, and the day is written on the right

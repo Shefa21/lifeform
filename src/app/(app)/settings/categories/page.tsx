@@ -12,7 +12,7 @@ const placeText = (place: string | null, kind: string) => (isPlace(place) ? PLAC
 export default async function CategoriesPage() {
   const { supabase, worldOn } = await requireUser();
   const [categories, counts] = await Promise.all([
-    supabase.from("categories").select("id, name, hidden, place, kind").order("sort_order").order("created_at").then(must),
+    supabase.from("categories").select("*").order("sort_order").order("created_at").then(must),
     supabase.from("category_counts").select("category_id, activity_count").then(must),
   ]);
   const count = new Map(counts.map((c) => [c.category_id, c.activity_count as number]));

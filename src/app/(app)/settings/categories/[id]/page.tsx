@@ -6,6 +6,7 @@ import { PlaceForm } from "@/components/place-form";
 import { must } from "@/lib/must";
 import { idSchema } from "@/lib/schemas";
 import { requireUser } from "@/lib/supabase";
+import { WORLD_READY } from "@/lib/world-ready";
 import { isPlace, type PlaceId } from "@/world/town";
 
 export const metadata: Metadata = { title: "Place in the valley" };
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Place in the valley" };
 export default async function PlacePage({ params }: PageProps<"/settings/categories/[id]">) {
   const { id } = await params;
   const { supabase } = await requireUser();
-  if (!idSchema.safeParse(id).success) notFound();
+  if (!WORLD_READY || !idSchema.safeParse(id).success) notFound();
   const all = must(await supabase.from("categories").select("id, name, place, kind, weekly_target").order("sort_order").order("created_at"));
   const mine = all.find((c) => c.id === id);
   if (!mine) notFound();

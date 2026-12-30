@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { supabaseEnv } from "./supabase-env";
+import { WORLD_READY } from "./world-ready";
 
 // Server only: the browser never talks to Supabase directly.
 
@@ -54,7 +55,7 @@ export const requireUser = cache(async () => {
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   // The account was deleted but its cookie is still around.
   if (!data) redirect("/sign-in");
-  return { ...user, timeZone: data.time_zone as string, worldOn: data.world_enabled as boolean, supabase };
+  return { ...user, timeZone: data.time_zone as string, worldOn: WORLD_READY && (data.world_enabled as boolean), supabase };
 });
 
 export function siteUrl() {

@@ -12,6 +12,9 @@ export const stageOf = (entries: number) => STAGES.find(([from]) => entries >= f
 export const isBangla = (text: string) => (text.match(/[\u0980-\u09ff]/g)?.length ?? 0) > text.length / 4;
 
 const letters = (word: string) => [...new Intl.Segmenter("bn", { granularity: "grapheme" }).segment(word)].length;
+/** Which book, chair or plant an entry gets before the World has numbered it: always the same one for the same entry. */
+export const pieceFromId = (id: string) => parseInt(id.slice(-6), 16) % 1000;
+
 /** The width of the longest word, in parts of the letter size. Bangla letters are wider. */
 export const longestWord = (text: string) => Math.max(...text.split(/\s+/).map((w) => letters(w) * (isBangla(w) ? 0.74 : 0.52)));
 /**
