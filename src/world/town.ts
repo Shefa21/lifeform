@@ -84,3 +84,9 @@ export function wallsOf(id: PlaceId, reach: number) { const r = RISING[id]; retu
 const STAGES: Partial<Record<PlaceId, number[]>> = { library: [1, 90, 220, 380], table: [1, 23], cinema: [1, 22, 43, 64, 85, 106], workshop: [1, 65, 129], garden: [1, 161], bridge: [1, 151] };
 /** Which size a building has grown to. */
 export const stageOf = (id: PlaceId, reach: number) => (STAGES[id] ?? [1]).filter((from) => reach >= from).length;
+
+/** What a new entry became, in one line. The day's tree stands for entries whose category has no place. Fog belongs to the current month only. */
+export function newPieceText(c: { name: string; place: string | null; kind: string }, thisMonth: boolean) {
+  if (isPlace(c.place)) return `${PLACES[c.place].piece}, new in your valley.`;
+  return c.kind === "less" && thisMonth ? `${c.name} is part of this month's fog. The day has its tree.` : "The day has its tree in your valley.";
+}

@@ -45,8 +45,10 @@ export function formatDate(date: string, style: "long" | "short" = "long"): stri
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-export function dayPath(date: string, today: string): string {
-  return date === today ? "/" : `/?d=${date}`;
+/** `saved`: an entry that was just added, so that the day can point to its new piece in the World. */
+export function dayPath(date: string, today: string, saved?: string): string {
+  const query = new URLSearchParams({ ...(date === today ? {} : { d: date }), ...(saved ? { new: saved } : {}) }).toString();
+  return query ? `/?${query}` : "/";
 }
 
 export function dayName(date: string, today: string): string | null {

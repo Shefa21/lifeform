@@ -129,11 +129,12 @@ function InHand({ entry, travel }: { entry: Entry; travel: Travel }) {
   useFrame(({ camera, size }, dt) => {
     const g = group.current; if (!g) return;
     camera.updateMatrixWorld();
-    const want = travel.stop === "piece" ? 1 : 0, near = Math.max(0, Math.min(1, (travel.s - 2.55) / 0.4));
-    out.current = travel.still ? want : out.current + (want * near - out.current) * Math.min(1, dt * 5);
+    // A new book starts in your hands and goes to its gap. Any other comes from its gap to your hands
+    const fresh = travel.arriving?.id === entry.id, want = travel.stop === "piece" && travel.shelved !== entry.id ? 1 : 0, near = Math.max(0, Math.min(1, (travel.s - 2.55) / 0.4));
+    out.current = travel.still ? want : fresh ? 1 : out.current + (want * near - out.current) * Math.min(1, dt * (travel.shelved === entry.id ? 3 : 5));
     const t = out.current, ease = t * t * (3 - 2 * t), parent = g.parent!;
     // In front of the eye, a little above the middle where the words on the screen leave room
-    const tall = size.height > size.width, at = new Vector3(0, tall ? 0.07 : 0.06, -(tall ? 0.72 : 0.8)).applyMatrix4(camera.matrixWorld);
+    const tall = size.height > size.width, at = new Vector3(0, (tall ? 0.07 : 0.06) - (fresh ? 0.75 * (1 - near) ** 2 : 0), -(tall ? 0.72 : 0.8)).applyMatrix4(camera.matrixWorld);
     parent.worldToLocal(at);
     light(parent.worldToLocal(camera.position.clone()), t);
     const away = new Vector3(Math.cos(made.turn), 0, -Math.sin(made.turn)).multiplyScalar(-0.24 * Math.min(1, t * 2.5)); // first straight out of the row

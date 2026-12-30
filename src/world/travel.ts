@@ -1,9 +1,10 @@
 // Where the visitor is and where they are going. One number, `s`, runs along the route: 0 is the whole valley,
 // each whole step is a stop (place, inside, one piece). Knows nothing about the screen, so it can be tested.
+import { SETTLES } from "./arrive";
 import { dayIndex, groveSight, peakSight, riseOf, yearIndex } from "./nature";
 import { PLAN, toLocal, type Spot, type V3 } from "./plan";
 import { route, type Goal, type Route, type Stop, type View } from "./route";
-import { monthsOf, sizeOf, type Entry, type PlaceId, type Town } from "./town";
+import { monthsOf, PLACE_IDS, sizeOf, type Entry, type PlaceId, type Town } from "./town";
 
 const spotOf = (id: PlaceId, e: Entry): Spot => PLAN[id].spot(e.piece!, sizeOf(e.minutes));
 const gap = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -17,6 +18,10 @@ const open = (a: V3, b: V3) => { for (let t = 0; t <= 1; t += 0.05) { const p = 
 
 export class Travel {
   s = 0; target = 0; place: PlaceId | null = null; entry: Entry | null = null; look: Look | null = null;
+  /** A newly saved piece that is still on its way to its spot, and how far it has come: 0 to 1. */
+  arriving: Entry | null = null; came = 0;
+  /** A new book that has just been put on its shelf. It stays there until it is opened again. */
+  shelved: string | null = null;
   /** Which month's mountain is under a line of sight. Set by whoever draws the valley. */
   mountain: ((eye: V3, direction: V3) => string | null) | null = null;
   see(mountain: Travel["mountain"]) { this.mountain = mountain; }
@@ -44,8 +49,19 @@ export class Travel {
   get last() { return this.way?.last ?? 0; }
   pieces(id = this.place) { return id ? (this.town.places[id]?.pieces ?? []) : []; }
 
+  /** Straight to a newly saved entry, which is set down once we are there. Without a place of its own, to the tree of its day. */
+  show(id: string) {
+    const place = PLACE_IDS.find((p) => this.pieces(p).some((e) => e.id === id));
+    if (!place) { const day = [...this.town.days].find(([, list]) => list.some((e) => e.id === id)); if (day) this.go({ kind: "day", date: day[0] }); return; }
+    const e = this.pieces(place).find((x) => x.id === id)!, begin = () => { this.go(place); this.open(e); if (!this.still) { this.arriving = e; this.came = 0; } this.tell(); };
+    if (this.s < 0.03) begin(); else { this.target = 0; this.then = begin; this.tell(); }
+  }
+  /** Whoever goes on before the piece is down finds it in its place. */
+  private settle() { this.arriving = this.shelved = null; this.came = 0; }
+
   go(to: Aim) {
     if (!this.has(to)) return;
+    this.settle();
     if (same(this.place ?? this.look, to)) { this.then = null; this.target = 1; }
     else if (this.s < 0.03 && !this.then) { this.set(to); this.target = 1; }
     else if (this.look && typeof to !== "string" && this.look.kind === to.kind && this.settled && this.s === 1 && this.step1(to)) { /* on its way */ }
@@ -66,6 +82,7 @@ export class Travel {
   enter() { if (this.place && PLAN[this.place].inside) { this.then = null; this.target = 2; this.tell(); } }
   open(e: Entry) {
     if (!this.place || e.piece === null) return;
+    this.settle();
     const base = this.base(this.place), next = spotOf(this.place, e), here = this.entry && spotOf(this.place, this.entry);
     if (here && this.s > base + 0.02) {
       if (e.id === this.entry!.id) { this.then = null; this.target = base + 1; }
@@ -76,18 +93,18 @@ export class Travel {
   }
   /** The piece before or after this one, in the order they were given. */
   beside(step: 1 | -1) { const list = this.pieces(), i = list.findIndex((e) => e.id === this.entry?.id); return i < 0 ? null : (list[i + step] ?? null); }
-  back() { this.then = null; this.target = Math.max(0, Math.round(this.target) - 1); this.tell(); }
-  whole() { this.then = null; this.target = 0; this.tell(); }
+  back() { this.settle(); this.then = null; this.target = Math.max(0, Math.round(this.target) - 1); this.tell(); }
+  whole() { this.settle(); this.then = null; this.target = 0; this.tell(); }
   /** Zooming by hand, in stops. From the whole valley it begins the way to `toward`. */
   zoom(by: number, toward?: Aim) {
     if (toward && !this.place && !this.look && by > 0 && this.has(toward)) this.set(toward);
-    const before = this.stop; this.then = null; this.target = Math.max(0, Math.min(this.last, this.target + by)); if (this.stop !== before) this.tell(); }
+    const before = this.stop; this.then = null; this.target = Math.max(0, Math.min(this.last, this.target + by)); if (this.stop !== before) { this.settle(); this.tell(); } }
   /** After zooming by hand: finish the last bit of the way, in the direction of travel. */
   rest(inwards: boolean) { const r = inwards ? Math.ceil(this.target - 0.02) : Math.floor(this.target + 0.02); if (Math.abs(this.target - r) < 0.42) { this.target = r; this.tell(); } }
 
   /** New entries, or edited ones: stay where we are if that piece still exists. */
   refresh(town: Town) {
-    this.town = town;
+    this.town = town; this.settle();
     if ((this.place || this.look) && !this.has(this.place ?? this.look!)) { this.place = this.look = this.entry = this.way = this.then = this.slide = null; this.s = this.v = this.target = 0; }
     else if (this.look) this.lay();
     else if (this.entry) { const e = this.pieces().find((x) => x.id === this.entry!.id); if (e) this.entry = e; else { this.target = Math.min(this.target, this.base(this.place!)); this.s = Math.min(this.s, this.target); this.entry = null; } this.lay(); }
@@ -104,6 +121,10 @@ export class Travel {
       this.s = Math.max(0, Math.min(this.last, this.s + this.v * h));
     }
     if (Math.abs(this.s - this.target) < 0.003 && Math.abs(this.v) < 0.02) { this.s = this.target; this.v = 0; }
+    if (this.arriving && this.stop === "piece" && this.s > this.last - 0.05) {
+      this.came = Math.min(1, this.came + time / SETTLES(this.place!));
+      if (this.came === 1 || this.still) { const id = this.place === "library" && !this.still ? this.arriving.id : null; this.settle(); this.shelved = id; this.tell(); }
+    }
     if (this.then && Math.abs(this.s - this.target) < 0.025) { const f = this.then; this.then = null; f(); }
     if (this.s === 0 && this.target === 0 && (this.place || this.look) && !this.then) { this.place = this.look = this.entry = this.way = null; this.tell(); }
     const view = this.way?.at(this.s) ?? { eye: [0, 1.55, 0.2] as V3, ...this.home };

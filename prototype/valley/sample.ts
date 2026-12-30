@@ -1,6 +1,6 @@
 // Made-up entries, for judging the valley empty, half-built and full. None of it is real.
 import { rng } from "../../src/world/terrain";
-import { build, fogOf, STARTING, type Category, type Entry, type PlaceId } from "../../src/world/town";
+import { build, fogOf, STARTING, type Category, type Entry, type PlaceId, type Town } from "../../src/world/town";
 
 export const categories: Category[] = Object.entries(STARTING).map(([name, s], i) => ({ id: `c${i}`, name, ...s, weeklyTarget: name === "Social media" ? 210 : null }));
 // name, times a week, usual minutes, sentences
@@ -33,6 +33,15 @@ export function sample(from: string, to: string, times = 1) {
   const social = entries.filter((e) => e.categoryId === categories.find((c) => c.kind === "less")!.id && e.date.slice(0, 7) === to.slice(0, 7));
   return build(entries, categories, reach, fogOf([{ minutes: social.reduce((n, e) => n + (e.minutes ?? 0), 0), withoutMinutes: social.filter((e) => e.minutes === null).length, weeklyTarget: 210 }], to));
 }
+/** As if one more made-up entry had just been saved, on the last day shown. */
+export function saved(town: Town, name: string) {
+  const c = categories.find((x) => x.name === name)!, [, , usual, words] = HABITS.find((h) => h[0] === name)!, all = [...town.days.values()].flat(), n = all.length;
+  const reach = Object.fromEntries(Object.entries(town.places).map(([id, p]) => [id, p.reach])) as Partial<Record<PlaceId, number>>, piece = c.place ? (reach[c.place] ?? 0) : null;
+  if (c.place) reach[c.place] = piece! + 1;
+  const e: Entry = { id: `new${n}`, date: [...town.days.keys()].pop() ?? "2027-01-01", text: words[n % words.length], minutes: usual, categoryId: c.id, goal: GOALS[name] ?? null, piece };
+  return { id: e.id, town: build([...all, e], categories, reach, c.kind === "less" ? Math.min(0.9, town.fog + 0.06) : town.fog) };
+}
+export const WORDS = HABITS.map((h) => h[0]);
 // Little fog here, so that the land can be judged
 const after = (n: number) => () => ({ ...sample("2027-01-01", new Date(Date.UTC(2027, 0, n)).toISOString().slice(0, 10)), fog: 0.06 });
 export const towns = {

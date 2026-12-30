@@ -1,7 +1,9 @@
 // Everything entries have built: the buildings, and one small shape for each entry.
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
-import { Euler, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, Color, type BufferGeometry, type InstancedMesh, type Material } from "three";
-import { fires } from "./built";
+import { Euler, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, Color, type BufferGeometry, type Group, type InstancedMesh, type Material } from "three";
+import { arrival } from "./arrive";
+import { chosen, fires } from "./built";
 import { FIRES, GLOWS, GROWS, pieceShapes, shell, strake } from "./places";
 import { HULLS, PLAN, toWorld, type Part, type Shape } from "./plan";
 import { Kit, type V3 } from "./shapes";
@@ -49,15 +51,44 @@ function Boats({ pieces, material }: { pieces: Entry[]; material: Material }) {
 export function Chosen({ travel, paint }: { travel: Travel; paint: Paint }) {
   const [, redraw] = useReducer((n: number) => n + 1, 0), shapes = useMemo(() => pieceShapes(), []);
   useEffect(() => travel.watch(redraw), [travel]);
-  const { place, entry } = travel, shown = place && place !== "library" && entry && entry.piece !== null && travel.stop === "piece" ? entry : null;
+  const { place, entry } = travel, shown = place && place !== "library" && entry && entry.piece !== null && travel.stop === "piece" && !travel.arriving ? entry : null;
   const parts = useMemo(() => {
     if (!shown || !place) return [];
     const spot = PLAN[place].spot(shown.piece!, sizeOf(shown.minutes)), d = [0, 1, 2].map((i) => spot.eye[i] - spot.focus[i]), len = Math.hypot(...d), out = place === "reading" ? 0.075 : 0.012;
     return spot.parts.filter((p) => !GLOWS.includes(p.shape) && !GROWS.includes(p.shape) && p.shape !== "cord").map((p) => ({ tint: tintOf(shown.piece!), part: { ...p, p: [p.p[0] + (d[0] / len) * out, p.p[1], p.p[2] + (d[2] / len) * out] as V3, s: p.s.map((v) => v * 1.012 + 0.002) as V3 } }));
   }, [shown, place]);
+  useLayoutEffect(() => { chosen.value = 0; }, [shown]);
+  useFrame((_, dt) => { chosen.value = Math.min(1, chosen.value + dt * 2.2); });
   const bent = useMemo(() => { const o = parts.find((p) => p.part.bent); return o && shown ? strake(shown.piece!, o.part.s[2], shadeOf(shown.piece!), 0.012) : null; }, [parts, shown]);
   if (bent) return <mesh geometry={bent} material={paint.picked} position={SHOP.at} rotation={[0, SHOP.turn, 0]} />;
   return <group>{parts.map((o, i) => <Pieces key={o.part.shape + i} parts={[o]} geometry={shapes[o.part.shape]} material={paint.picked} shadow={false} />)}</group>;
+}
+
+/** A newly saved piece on its way to its spot. Once it is there, it is one of the others. */
+export function Arriving({ travel, paint, rising }: { travel: Travel; paint: Paint; /** The building has no roof yet. */ rising: boolean }) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0), shapes = useMemo(() => pieceShapes(), []), group = useRef<Group>(null);
+  useEffect(() => travel.watch(redraw), [travel]);
+  const { place, arriving } = travel, shown = place && place !== "library" ? arriving : null;
+  const made = useMemo(() => {
+    if (!shown || !place) return null;
+    const spot = PLAN[place].spot(shown.piece!, sizeOf(shown.minutes)), tint = tintOf(shown.piece!), bent = spot.parts.find((p) => p.bent);
+    return { spot, tint, foot: spot.parts[0].p, plank: bent ? strake(shown.piece!, bent.s[2], shadeOf(shown.piece!)) : null };
+  }, [shown, place]);
+  useEffect(() => () => made?.plank?.dispose(), [made]);
+  useFrame(() => {
+    const g = group.current; if (!g || !made || !place) return;
+    // Out of sight until we are almost there
+    g.visible = travel.s > travel.last - 0.3;
+    const { off, size } = arrival(place, made.spot, travel.came), [x, y, z] = made.foot;
+    g.scale.setScalar(size); g.position.set(x * (1 - size) + off[0], y * (1 - size) + off[1], z * (1 - size) + off[2]);
+  });
+  if (!made) return null;
+  return (
+    <group ref={group} visible={false}>
+      {made.plank && <mesh geometry={made.plank} material={paint.piece} position={SHOP.at} rotation={[0, SHOP.turn, 0]} />}
+      {made.spot.parts.filter((p) => !p.bent).map((part, i) => { const one = [{ part, tint: made.tint }], shape = part.shape === "pane" && rising ? "sash" : part.shape; return shape === "plant" || shape === "sapling" ? paint.grows && <Growing key={i} parts={one} kinds={paint.grows[shape]} /> : <Pieces key={i} parts={one} geometry={shapes[shape]} material={paint.piece} shadow={false} />; })}
+    </group>
+  );
 }
 
 /** `hide`: places drawn elsewhere, such as the library with its books. */

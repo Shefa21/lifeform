@@ -37,7 +37,10 @@ The flat landscape and the 2.5D town prototype were both dropped on December 30,
 2. Materials, light, water and mist on that one view. Compare with the reference photos, list the five least realistic things and fix them, three times (done)
 3. Every place planned in grey, exploring, the library interior, and the fog (done, style approved)
 4. The empty start: a tree for each logged day, a mountain for each month (done, approved on December 30, 2026, with buildings that begin as low walls. See `WORLD-START.md`)
-5. Real materials for the other places, and real building sites (built on the branch `valley`, waiting for the user's OK. CURRENT for the world. See `WORLD-PLACES.md`), then showing a new piece after saving, light by local time, goals and Wrapped links. The database change is written but not applied
+5. Real materials for the other places, and real building sites (done, approved on December 30, 2026. See `WORLD-PLACES.md`)
+6. Showing a new piece after saving (built on the branch `valley`)
+7. The new Today page, a view of the valley with the day written across it (CURRENT, on the branch `valley`)
+8. Later: light by local time, goals and Wrapped links. The database change is written but not applied
 
 Rules: separate branch, test database only, and no changes to the live log or its data.
 

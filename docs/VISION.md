@@ -104,7 +104,7 @@ For a new category, the user picks from a few places with a preview, or joins an
 - Each category is set to "More", "Less" or "Just notice", with an optional weekly target. Social media starts as "Less", the rest as "Just notice".
 - Every "Less" category makes fog from this month's minutes. Fog hides places but never destroys them. Days with no entries never add fog.
 - Missed days change nothing. It never decays. It changes backwards only if the user deletes or edits activities.
-- Saving shows the new piece being placed, without slowing the user down. Goals light up every piece that belongs to them.
+- Saving shows the new piece being placed, without slowing the user down. Going to it in the World is the user's choice: the camera flies there and the piece is set down (a book shelved, a stone laid, a lantern floated out, a plant grown). An entry without a place leads to its day's tree. Goals light up every piece that belongs to them.
 - Light follows the user's local time.
 - A list version holds the same information.
 - Wrapped can travel through the valley, and ends with one change chosen for next month. The next one opens with what really happened.

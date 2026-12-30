@@ -143,5 +143,7 @@ const SURFACE = /* glsl */ `
   if (!gl_FrontFacing) { nW = vec3(0., 1., 0.); wet = 0.; lit = vec3(0.); col = vec3(.3, .27, .235) * (.7 + .6 * texture2D(uNoise, vW.xz * .4).r); }
   diffuseColor.rgb = col;`;
 
-/** \`picked\`: the piece you are looking at, a little warmer and brighter than the rest. */
-export const built = (p: Pictures, picked = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: { value: picked ? 1 : 0 }, uFire: fires.uFire }, {}, "attribute float mark;");
+/** How warm the piece you are looking at is. It comes up slowly, so that nothing flashes. */
+export const chosen = { value: 1 };
+/** `picked`: the piece you are looking at, a little warmer and brighter than the rest. */
+export const built = (p: Pictures, picked = false) => solid(SURFACE, { uWall: { value: p.wall }, uRock: { value: p.rock }, uRoof: { value: p.roof }, uSoil: { value: p.soil }, uPick: picked ? chosen : { value: 0 }, uFire: fires.uFire }, {}, "attribute float mark;");

@@ -22,6 +22,7 @@ export const air = {
   uDawn: { value: 0 }, // 1 is the first light of the first day, 0 the evening of a year that is well on its way
   uVisit: { value: new Vector4(9999, 0, 9999, 0) }, // where the trees being visited stand: they are drawn whole, so their pictures step aside
   uCut: { value: 0.06 }, // how much of a leaf's soft edge is kept. Without smoothing, edges are cut hard
+  uFine: { value: 0.002 }, // how wide the thinnest leaf is drawn, for each metre away from you
 } satisfies Record<string, IUniform>;
 
 export const AIR = /* glsl */ `
@@ -133,6 +134,7 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
     uniforms: { ...air, uMap: { value: opts.map ?? null }, uNormals: { value: opts.normals ?? null }, uThin: { value: opts.thin ?? 0.5 }, uTone: { value: opts.tone ?? 1 }, uSway: { value: opts.sway ?? 0 }, uGloss: { value: opts.gloss ?? 0 }, uKeyDir: key.dir, uKeyCol: key.col },
     vertexShader: /* glsl */ `
       attribute vec3 color; attribute vec4 aux; // aux: instance tint, then evening sun
+      attribute vec3 edge, along; uniform float uFine;
       varying vec3 vW, vN, vC; varying vec2 vUv; varying vec4 vAux; varying vec3 vR, vF;
       uniform float uTime, uSway; uniform vec4 uVisit;
       void main(){
@@ -150,6 +152,18 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
             p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
           #endif
           vW = (modelMatrix * p).xyz; vN = normalize(mat3(modelMatrix) * n);
+          #ifndef MAPPED
+            vUv.y = 1.; // how much of its drawn width is really there
+            // A blade thinner than a dot of the screen would break into sparks. It is drawn one dot wide instead, and darker by as much
+            if (dot(edge, edge) > 0.) {
+              mat3 m = mat3(modelMatrix);
+              #ifdef USE_INSTANCING
+                m = m * mat3(instanceMatrix);
+              #endif
+              vec3 half0 = m * edge, eye = cameraPosition - vW, s = cross(m * along, eye); float far = length(eye), least = .5 * uFine * far, l = length(s);
+              if (l > .0001) { s /= l; float w = dot(half0, s); if (abs(w) < least) { vW += s * (w < 0. ? -least : least) - half0; vUv.y = abs(w) / least; vC *= mix(.6, 1., vUv.y); } }
+            }
+          #endif
           float up = position.y; vW.xz += uSway * up * up * vec2(sin(uTime * 1.1 + vW.x * .35 + vW.z * .2) + .4 * sin(uTime * 2.7 + vW.x * 2.1), .6 * sin(uTime * .9 + vW.z * .5));
         #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
@@ -195,7 +209,12 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
         vec3 light = skyLight(n) * .95 + uKeyCol * (max(facing * .7 + .3, 0.) * .9 + thin * .5 * max(-facing, 0.)) + uSunCol * vAux.a * (max(s * .75 + .25, 0.) + thin * .3 * max(-s, 0.)) + lampLight(vW, n, .35 + thin * .6);
         c *= uTone; vec3 col = c * light;
         col += c * thin * uHazeWarm * 1.3 * pow(max(dot(e, uGlowDir), 0.), 2.); // sky shining through from behind
-        if (uGloss > 0.) col += uGloss * skyLight(reflect(e, n)) * pow(1. - max(dot(-e, n), 0.), 4.);
+        #ifdef MAPPED
+          float full = 1.;
+        #else
+          float full = vUv.y; // a blade seen from its edge does not shine
+        #endif
+        if (uGloss > 0.) col += full * full * uGloss * skyLight(reflect(e, n)) * pow(1. - max(dot(-e, n), 0.), 4.);
         gl_FragColor = vec4(airAt(col, vW), a);
       }`,
   });

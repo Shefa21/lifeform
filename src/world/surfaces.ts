@@ -51,7 +51,7 @@ export const land = (p: Pictures) => solid(/* glsl */ `
     vec3 nearCol = ms.rgb * a.x + mix(so.rgb * mix(.6, .4, smoothstep(9., 24., R)), crust, bare) * a.y + pb.rgb * mix(.34, .28, smoothstep(9., 24., R)) * a.z + cliff * a.w; h = mix(dot(a, vec4(ms.a, so.a, pb.a, rk.a)), h, far);
     nearCol *= mix(1., mix(1., .5, life), smoothstep(60., 110., R));
     col = mix(nearCol, col, far);
-    nW = tilt(nW, vW, h, .085 * (1. - far) * smoothstep(60., 8., R) + .0001);
+    nW = tilt(nW, vW, h, .085 * (1. - far) * smoothstep(60., 8., R) * smoothstep(.02, .004, length(fwidth(vW.xz))) + .0001); // seen at a flat angle, pebbles are smaller than a dot
     wet = (1. - far) * smoothstep(.26, .02, y + (patchy.b - .5) * .12);
     col *= mix(1., .42, wet); col *= mix(vec3(1.), vec3(.55, .75, .68), smoothstep(0., -.35, y));
     wet *= .8 * smoothstep(-.02, .03, y);

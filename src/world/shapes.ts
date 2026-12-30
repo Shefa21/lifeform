@@ -192,21 +192,24 @@ export function bridge(length: number, spans: number) {
 // ---- Growing things ----
 // Leaf geometry holds: position, normal, uv, color (tint x own shade). One unit tall.
 class Leaves {
-  private p: number[] = []; private n: number[] = []; private u: number[] = []; private c: number[] = []; private i: number[] = [];
+  private p: number[] = []; private n: number[] = []; private u: number[] = []; private c: number[] = []; private i: number[] = []; private e: number[] = []; private t: number[] = [];
   // A strip of width w along a list of points. side is the direction of its width
   strip(points: Vector3[], side: Vector3[], widths: number[], normal: (p: Vector3, k: number) => Vector3, uv: (k: number, s: 0 | 1) => [number, number], colour: (k: number) => V3) {
     const base = this.p.length / 3, last = points.length - 1;
     points.forEach((q, j) => {
-      const k = j / last;
+      const k = j / last, along = points[Math.min(last, j + 1)].clone().sub(points[Math.max(0, j - 1)]).normalize();
       for (const s of [0, 1] as const) {
+        const e = (side[j] ?? side[0]).clone().multiplyScalar((s - 0.5) * widths[j]); this.e.push(e.x, e.y, e.z); this.t.push(along.x, along.y, along.z);
         const v = q.clone().addScaledVector(side[j] ?? side[0], (s - 0.5) * widths[j]), n = normal(v, k).normalize();
         this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.u.push(...uv(k, s)); this.c.push(...colour(k));
       }
       if (j < last) { const a = base + j * 2; this.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     });
   }
-  done() {
+  /** `fine`: thin enough to fall between the dots of a screen, so the shader has to know how wide it is and where it runs. */
+  done(fine = false) {
     const g = new BufferGeometry();
+    if (fine) for (const [name, a] of [["edge", this.e], ["along", this.t]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(a), 3));
     for (const [name, a, size] of [["position", this.p, 3], ["normal", this.n, 3], ["uv", this.u, 2], ["color", this.c, 3]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(a), size));
     g.setIndex(this.i);
     return g;
@@ -282,7 +285,7 @@ export function tuft(seed: number, blades: number, spread: number, wide: number,
     const a = r() * 6.28, d = Math.sqrt(r()) * spread, dry = r() < 0.16, k = 0.75 + r() * 0.5;
     blade(l, r, new Vector3(Math.cos(a) * d, -0.03, Math.sin(a) * d), 0.45 + r() * 0.55, wide * (0.7 + r() * 0.6), 0.15 + r() * r() * 0.95, a + (r() - 0.5) * 2, [0.022, 0.032, 0.012], dry ? [0.21 * k, 0.17 * k, 0.09 * k] : [0.085 * k, 0.13 * k, 0.04 * k], 0.6, seg);
   }
-  return l.done();
+  return l.done(true);
 }
 // Reeds: long blades and brown heads
 export function reeds(seed: number, count: number, spread: number) {
@@ -299,7 +302,7 @@ export function reeds(seed: number, count: number, spread: number) {
       }
     }
   }
-  return l.done();
+  return l.done(true);
 }
 // Lupin: a spike of small two-lipped flowers above fingered leaves. Petals take the instance colour
 export function lupin(seed: number) {
@@ -317,7 +320,7 @@ export function lupin(seed: number) {
     l.strip([at(y * 0.7), hub], [new Vector3(-Math.sin(a), 0, Math.cos(a))], [0.006, 0.004], () => UP.clone(), () => [0, 1], () => [0.06, 0.09, 0.03]);
     for (let f = 0; f < 8; f++) blade(l, r, hub, 0.055 + r() * 0.03, 0.021, 1.9, (f / 8) * 6.28 + a, [0.05, 0.095, 0.035], [0.075, 0.14, 0.05], 0, 2);
   }
-  return l.done();
+  return l.done(true);
 }
 // Daisy: a small white flower on a thin stem
 export function daisy(seed: number) {
@@ -325,7 +328,7 @@ export function daisy(seed: number) {
   l.strip([new Vector3(0, -0.05, 0), top], [new Vector3(1, 0, 0)], [0.016, 0.012], () => new Vector3(0, 0.3, 1), () => [0, 1], () => [0.06, 0.1, 0.035]);
   for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28 + r() * 0.12, d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a)), s = new Vector3().crossVectors(d, face); l.strip([top.clone().addScaledVector(d, 0.03), top.clone().addScaledVector(d, 0.11), top.clone().addScaledVector(d, 0.17).addScaledVector(face, -0.02)], [s], [0.026, 0.05, 0.022], () => face.clone(), () => [0, 1], () => [0.46, 0.46, 0.47]); }
   for (const a of [0, 1.05, 2.1]) { const d = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(z, Math.sin(a)), s = new Vector3().crossVectors(d, face); l.strip([top.clone().addScaledVector(d, -0.042).addScaledVector(face, 0.012), top.clone().addScaledVector(d, 0.042).addScaledVector(face, 0.012)], [s], [0.05, 0.05], () => face.clone(), () => [0, 1], () => [0.4, 0.24, 0.03]); }
-  return l.done();
+  return l.done(true);
 }
 // Scanned stones (scripts/world/assets.mjs)
 export type Stone = { p: number[]; n: number[]; u: number[]; i: number[]; low: number[] };
@@ -358,5 +361,5 @@ export function crop(kind: 0 | 1 | 2) {
     blade(l, r, foot, tall * 0.72, 0.022, lean, a, [0.03, 0.04, 0.024], [0.075, 0.105, 0.06], 0.4, 3);
     if (i % 2) { const top = foot.clone().add(new Vector3(Math.cos(a) * lean * 0.45, tall * 0.66, Math.sin(a) * lean * 0.45)), tip = top.clone().add(new Vector3(Math.cos(a) * 0.05, 0.26, Math.sin(a) * 0.05)); for (const t of [0, 1.57]) l.strip([top, top.clone().lerp(tip, 0.4), tip], [new Vector3(Math.cos(t), 0, Math.sin(t))], [0.018, 0.045, 0.012], () => new Vector3(Math.cos(a), 0.5, Math.sin(a)), () => [0, 1], (q) => [0.115 + q * 0.05, 0.075 + q * 0.03, 0.2 + q * 0.07]); }
   }
-  return l.done();
+  return l.done(true);
 }

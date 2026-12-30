@@ -6,7 +6,7 @@ import {
   BufferAttribute, BufferGeometry, ConeGeometry, DataTexture, HalfFloatType, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, NoToneMapping, type Object3D, OrthographicCamera, PlaneGeometry, RedFormat,
   RepeatWrapping, Scene as World, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4, WebGLRenderTarget, type Camera, type DirectionalLight, type Group, type Material, type WebGLRenderer,
 } from "three";
-import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+import { BloomEffect, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, BlendFunction, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 import { air, dawnOf, foliage, key, LAMPS, setDawn } from "./air";
 import Explore from "./Explore";
 import { around, type Crowd, type Made, type Order } from "./make";
@@ -21,7 +21,8 @@ import { FAN, height, readGround, type Pixels } from "./terrain";
 import { hand } from "./indoors";
 import { monthsOf, stageOf, wallsOf, type PlaceId, type Town as Built } from "./town";
 import { workshop, type Workshop } from "./workshop";
-import { Chosen, Town, type Paint } from "./Buildings";
+import { without } from "./arrive";
+import { Arriving, Chosen, Town, type Paint } from "./Buildings";
 import type { Travel } from "./travel";
 
 /** grey: plain shapes, to judge places and movement. real: materials, water and weather. */
@@ -34,7 +35,7 @@ export type Tier = "high" | "medium" | "low" | "lowest";
 const TIERS = {
   high: { dpr: 2, pixels: 2e6, mirror: 1024, every: 1, samples: 4, grass: 1, trees: 1, near: 74, shadow: 2048, calm: false, rows: 1 },
   medium: { dpr: 1.4, pixels: 9e5, mirror: 512, every: 2, samples: 4, grass: 0.6, trees: 0.8, near: 46, shadow: 2048, calm: false, rows: 2 },
-  low: { dpr: 1, pixels: 5e5, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, near: 40, shadow: 1024, calm: true, rows: 2 },
+  low: { dpr: 1.25, pixels: 5e5, mirror: 384, every: 2, samples: 0, grass: 0.35, trees: 0.6, near: 40, shadow: 1024, calm: true, rows: 2 },
   // The same as low, drawn smaller and enlarged
   lowest: { dpr: 0.72, pixels: 3e5, mirror: 256, every: 3, samples: 0, grass: 0.25, trees: 0.5, near: 40, shadow: 1024, calm: true, rows: 2 },
 };
@@ -227,7 +228,10 @@ const picture = (data: Uint8Array, w: number, h: number, mips: boolean) => { con
 
 // ---- What entries have built ----
 const Inside = lazy(() => import("./Inside"));
-function Places({ kit, make, town, travel, grey, indoors }: { kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
+function Places({ kit, make, town: whole, travel, grey, indoors }: { kit: Kit; make: Shapes["forest"]; town: Built; travel: Travel; grey: boolean; indoors: boolean }) {
+  // The spot of a new piece stays empty until it has been set down
+  const coming = useSyncExternalStore(travel.watch, () => travel.arriving?.id ?? null), town = useMemo(() => (coming ? without(whole, coming) : whole), [whole, coming]), gl = useThree((s) => s.gl);
+  useEffect(() => { if (!coming) return; return () => { setTimeout(() => { gl.shadowMap.needsUpdate = true; }, 60); }; }, [coming, gl]); // its shadow, once it stands there
   const stage = town.places.library ? stageOf("library", town.places.library.reach) : 0, table = !!town.places.table, hall = useRef<Group>(null), [near, setNear] = useState(false);
   useFrame(() => { const now = travel.place === "library" && travel.s > 0.5; if (now !== near) setNear(now);
     // The lamps of the place you walk up to light the grass around it, and fade as you leave
@@ -255,6 +259,7 @@ function Places({ kit, make, town, travel, grey, indoors }: { kit: Kit; make: Sh
     <group>
       <group visible={!indoors}><Town town={town} paint={paint} hide={SKIP} /></group>
       <Chosen travel={travel} paint={paint} />
+      <Arriving travel={travel} paint={paint} rising={!!travel.place && !!town.places[travel.place] && wallsOf(travel.place, town.places[travel.place]!.reach) !== null} />
       {(made || rising) && (
         <group ref={hall} position={LIBRARY.at} rotation={[0, LIBRARY.turn, 0]}>
           {rising && <mesh geometry={rising} material={paint.piece} castShadow receiveShadow />}
@@ -316,10 +321,12 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), edges = new VignetteEffect({ offset: 0.28, darkness: 0.42 });
     // The glow costs as much as half the picture on a weak computer, so the two low levels go without it
     c.addPass(q.calm ? new EffectPass(camera, tone, edges, grain) : new EffectPass(camera, new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, intensity: 0.62, radius: 0.74 }), tone, edges, grain));
+    if (!q.samples) c.addPass(new EffectPass(camera, new FXAAEffect())); // soft edges, for very little
     return c;
   }, [gl, scene, camera, q]);
   useEffect(() => () => composer.dispose(), [composer]);
-  useEffect(() => composer.setSize(size.width, size.height), [composer, size, viewport.dpr]);
+  useEffect(() => { composer.setSize(size.width, size.height); }, [composer, size, viewport.dpr]);
+  useFrame((s) => { air.uFine.value = ((q.samples ? 0.8 : 1.1) * 2) / s.camera.projectionMatrix.elements[5] / (s.size.height * s.viewport.dpr); });
   const n = useRef({ frames: 0, told: false, took: [] as number[], warmed: 0, prepared: false });
   // The graphics chip prepares all materials on its own time. Only then is the first picture drawn
   useEffect(() => {
@@ -343,7 +350,7 @@ function Film({ q, onReady, onSlow }: { q: Quality; onReady: () => void; onSlow:
     if (s.frames < 8 || dt > 0.34) return;
     s.took.push(dt);
     const middle = () => [...s.took].sort((a, b) => a - b)[s.took.length >> 1];
-    if ((s.took.length === 10 && q.dpr > 1 && middle() > 0.06) || (s.took.length === 45 && middle() > 0.036)) { s.took = []; onSlow(); }
+    if ((s.took.length === 10 && q.samples && middle() > 0.06) || (s.took.length === 45 && middle() > 0.036)) { s.took = []; onSlow(); }
     else if (s.took.length >= 45) s.took = [];
   }, 1);
   return null;

@@ -29,13 +29,19 @@ class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export function WorldView({ data, today }: { data: WorldData; today: string }) {
+/** Coming back or reloading later opens the whole valley, not the same piece again. */
+const forget = () => window.history.replaceState(null, "", "/world");
+
+/** `fresh`: an entry that was just saved, to be set down in front of the user. */
+export function WorldView({ data, today, fresh }: { data: WorldData; today: string; fresh?: string }) {
   const router = useRouter(), town = useMemo(() => townOf(data, today), [data, today]);
   return (
     <Fallback>
       <div className="fixed inset-0">
         <World
           town={town}
+          fresh={fresh}
+          onShown={forget}
           onEdit={(e) => router.push(`/activities/${e.id}`)}
           onDay={(date) => router.push(date === today ? "/" : `/?d=${date}`)}
           onMonth={(month) => router.push(`/wrapped/${month}`)}
