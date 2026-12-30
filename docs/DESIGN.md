@@ -1,6 +1,6 @@
 # LIFEFORM: design
 
-STATUS: APPROVED (December 29, 2026). Anek was chosen on December 30, 2026, and every page now follows Today. This is built on the branch `valley`. The live app keeps its first look until that branch goes live.
+STATUS: APPROVED (December 30, 2026), for every page: the Today style, with Anek as the only type. It is built on the branch `valley`. The live app keeps its first look until that branch goes live.
 
 ## Main idea
 Today is a view of your valley right now, with what you did written across it. The picture and your own sentences are the design. Everything else is small and quiet. The other pages are the same place: less sky, more water, and the words you gave your goals and categories.
