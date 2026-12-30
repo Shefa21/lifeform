@@ -7,19 +7,19 @@ export const DESK: [number, number, number][] = [[-6.25, 1.72, 0.1], [2.08, 1.72
 const LIGHTS = [...HANGING.map((p) => [...p, 11]), ...DESK.map((p) => [...p, 1.5])];
 
 /** A soft light carried by whoever is looking at one book. In the hall's own metres. */
-export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** 1 while there is no roof: daylight, and no lamps yet. */ uOpen: { value: 0 } };
+export const hand = { uEye: { value: new Vector3() }, uHand: { value: 0 }, /** 1 while there is no roof: light from the sky, and no lamps yet. */ uOpen: { value: 0 } };
 
 const LIGHT = /* glsl */ `
 const vec4 lights[${LIGHTS.length}] = vec4[](${LIGHTS.map((l) => `vec4(${l.map((v) => v.toFixed(3)).join()})`).join()});
-uniform float uTime, uHand, uOpen; uniform sampler2D uNoise; uniform vec3 uEye;
-// Lamps, a little light thrown back from floor and wood, and the blue of the windows
+uniform float uTime, uHand, uOpen, uLamps; uniform sampler2D uNoise; uniform vec3 uEye, uPane, uOpenSky;
+// Lamps, a little light thrown back from floor and wood, and the sky through the windows
 vec3 lampsAt(vec3 p, vec3 n){
   vec3 c = mix(vec3(.12, .072, .04), vec3(.085, .064, .052), n.y * .5 + .5);
-  c += vec3(.035, .05, .09) * max(n.z * -.6 + .4, 0.) * smoothstep(-5., 5., p.z);
-  if (uOpen > .5) c = mix(vec3(.17, .15, .14), vec3(.46, .46, .54), n.y * .5 + .5) + vec3(.2, .16, .13) * max(-n.x, 0.);
+  c += uPane * (.5 + .9 * uPane.g) * (max(n.z * -.6 + .4, 0.) * smoothstep(-6., 5., p.z) + .16 * smoothstep(-1., 7., p.y + n.y * 2.) + .06);
+  if (uOpen > .5) c = (mix(vec3(.17, .15, .14), vec3(.46, .46, .54), n.y * .5 + .5) + vec3(.2, .16, .13) * max(-n.x, 0.)) * uOpenSky;
   else for (int i = 0; i < ${LIGHTS.length}; i++) { vec3 d = lights[i].xyz - p; float r2 = dot(d, d), k = dot(n, d) / sqrt(r2);
     float flame = 1. + .035 * sin(uTime * (2.1 + float(i) * .37) + float(i) * 9.) * sin(uTime * 1.3 + float(i));
-    c += vec3(1., .5, .2) * lights[i].w * flame * max(k * .82 + .18, 0.) / (1.2 + r2 * (i < 3 ? .8 : 2.6)); }
+    c += vec3(1., .5, .2) * lights[i].w * mix(.45, 1., uLamps) * flame * max(k * .82 + .18, 0.) / (1.2 + r2 * (i < 3 ? .8 : 2.6)); }
   if (uHand > 0.) { vec3 d = uEye + vec3(0., .35, 0.) - p; float r2 = dot(d, d); c += vec3(1., .66, .38) * 1.5 * uHand * max(dot(n, d) / sqrt(r2) * .8 + .2, 0.) / (.8 + r2 * 1.1); }
   return c;
 }
@@ -40,7 +40,7 @@ vec3 grain(vec2 q, vec3 dark, vec3 light){
 /** `surface` may change: col, n (normal), shade (0..1 how open the spot is), gloss, hard */
 export function indoor(surface: string, uniforms: Record<string, IUniform> = {}) {
   return new ShaderMaterial({
-    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uOpen: hand.uOpen, ...uniforms },
+    side: 2, uniforms: { uTime: air.uTime, uNoise: air.uNoise, uEye: hand.uEye, uHand: hand.uHand, uOpen: hand.uOpen, uPane: air.uPane, uLamps: air.uLamps, uOpenSky: air.uOpenSky, ...uniforms },
     vertexShader: `varying vec3 vP, vN, vL, vS; varying vec2 vUv; varying float vMark; varying vec3 vE; attribute float mark;
       #ifdef USE_INSTANCING_COLOR
         varying vec3 vTint;

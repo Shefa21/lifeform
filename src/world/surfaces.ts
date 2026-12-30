@@ -113,13 +113,15 @@ export const panes = () => {
         vec2 q = vUv; float room = texture2D(uNoise, floor(vW.xz * .16) * .137).r;
         float shelf = smoothstep(.12, .2, fract(q.y / .52)), book = texture2D(uNoise, vec2(floor(q.x / .07) * .031, floor(q.y / .52) * .17)).g;
         float lamp = exp(-pow((q.y - 3.1) * .42, 2.)), up = smoothstep(9.5, 1.5, q.y);
-        if (dot(normalize(vNW), cameraPosition - vW) < 0.) { // from within, the last blue of the evening
+        if (dot(normalize(vNW), cameraPosition - vW) < 0.) { // from within, the sky outside
           vec2 lead = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); float line = smoothstep(.02, .06, min(lead.x, lead.y));
-          gl_FragColor = vec4(mix(vec3(.004), vec3(.075, .1, .17) * (.5 + .5 * smoothstep(1., 9., q.y)) * (.75 + .5 * room), line), 1.); return; }
+          gl_FragColor = vec4(mix(vec3(.004), uPane * (.5 + .5 * smoothstep(1., 9., q.y)) * (.75 + .5 * room), line), 1.); return; }
         vec3 c = mix(vec3(1., .38, .09), vec3(1., .6, .24), lamp) * (.38 + 1.15 * lamp + .35 * up);
         c *= mix(1., .55 + .6 * book, shelf * .55 * smoothstep(6.5, 4., q.y)) * (.72 + .5 * room);
         vec2 g = abs(fract(vec2(q.x + q.y, q.x - q.y) / .42) - .5); c *= mix(.62, 1., smoothstep(.0, .06, min(g.x, g.y)));
-        gl_FragColor = vec4(airAt(c * 3.1, vW), smoothstep(5., 17., distance(cameraPosition, vW)));
+        // By day the glass is dark, with some sky in it, and only a little of the lamplight behind it shows
+        c = c * 3.1 * uLamps * mix(uLamps, 1., .25) + (.13 * uDay + .12 * uDawn) * skyLight(reflect(normalize(vW - cameraPosition), normalize(vNW)));
+        gl_FragColor = vec4(airAt(c, vW), smoothstep(5., 17., distance(cameraPosition, vW)));
       }`,
   });
   return m;
@@ -146,7 +148,7 @@ export const dome = (sky: Texture) => new ShaderMaterial({
       float l = dot(c, vec3(.3, .6, .1)); c = max(mix(vec3(l), c, .86), 0.); c = pow(c, vec3(1.45)) * mix(vec3(1.1, .95, .86), vec3(.4, .55, .72), smoothstep(.02, .42, n.y)) * uSky * 1.25;
       if (uDawn > 0.) { float veil = dot(t, vec3(.33)); c = mix(c, firstLight(n) * (.86 + .5 * smoothstep(.25, .8, veil)), uDawn); }
       if (uDay > 0.) c = mix(c, noon(n, dot(t, vec3(.33))), uDay);
-      if (uNight > 0.) c = c * vec3(.07, .11, .24) + vec3(.004, .007, .017) + stars(n) * (1. - smoothstep(.45, .8, dot(t, vec3(.33))));
+      if (uNight > 0.) c = mix(c, min(c, vec3(.55)) * vec3(.07, .11, .24) + vec3(.004, .007, .017) + stars(n) * (1. - smoothstep(.45, .8, dot(t, vec3(.33)))), uNight); // no sunset is left over
       // The same fog as on the ground, thinner straight up
       float glow = max(dot(normalize(vec3(n.x, 0., n.z)), uGlowDir), 0.); glow *= glow * exp(-max(n.y, 0.) * 2.5);
       c = mix(mix(uHazeCool, uHazeWarm, glow) * 1.3 + .012, c, exp(-uThick * (1. + 1.7 * uThick * uThick) * 5. / (max(n.y, 0.) * 6. + .35)));

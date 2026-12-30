@@ -3,11 +3,12 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useMemo, useState, type ReactNode } from "react";
+import { Component, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isKept, keepPictures, signOf } from "@/lib/own-valley";
 import { isOpen, parsePeriod } from "@/lib/periods";
 import type { WorldData } from "@/lib/world";
-import type { Hour } from "@/lib/today";
+import { localHour } from "@/lib/dates";
+import { hourOf, type Hour } from "@/lib/today";
 import { develop, grab, pack, type Shape } from "@/world/still";
 import { townOf } from "@/world/town";
 import css from "@/world/world.module.css";
@@ -53,12 +54,20 @@ function sitting(userId: string, sign: string) {
   };
 }
 
+/** Looks at the clock now and then, and whenever the user comes back to the app. */
+const onClock = (look: () => void) => {
+  const timer = setInterval(look, 30_000);
+  document.addEventListener("visibilitychange", look);
+  return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+};
+
 /** Coming back or reloading later opens the whole valley, not the same piece again. */
 const forget = () => window.history.replaceState(null, "", "/world");
 
 /** `fresh`: an entry to go to. One that was just saved is set down in front of the user; one that is `standing` was tapped on Today. */
-export function WorldView({ userId, data, today, fresh, standing }: { userId: string; data: WorldData; today: string; fresh?: string; standing?: boolean }) {
+export function WorldView({ userId, data, today, timeZone, fresh, standing }: { userId: string; data: WorldData; today: string; timeZone: string; fresh?: string; standing?: boolean }) {
   const router = useRouter(), town = useMemo(() => townOf(data, today), [data, today]);
+  const light = () => hourOf(localHour(new Date(), timeZone)), hour = useSyncExternalStore(onClock, light, light);
   // Decided once, when the World opens
   const [portrait] = useState(() => sitting(userId, signOf(data.entries, today)));
   return (
@@ -66,6 +75,7 @@ export function WorldView({ userId, data, today, fresh, standing }: { userId: st
       <div className="fixed inset-0">
         <World
           town={town}
+          hour={hour}
           portrait={portrait}
           fresh={fresh}
           standing={standing}

@@ -19,16 +19,18 @@ export const air = {
   uLampCol: { value: Array.from({ length: LAMPS }, () => new Color(0, 0, 0)) },
   uNoise: { value: null as Texture | null },
   uCalm: { value: 0 }, // 1 on weak phones: plain mist, no glow in the air
-  uDawn: { value: 0 }, // 1 is the first light of the first day, 0 the evening of a year that is well on its way
-  uDay: { value: 0 }, uNight: { value: 0 }, // 1 around noon, and 1 under the stars
+  uDawn: { value: 0 }, uDay: { value: 0 }, uNight: { value: 0 }, // 1 at first light, 1 around noon, 1 under the stars. All 0 is the evening. See light.ts
+  uLamps: { value: 1 }, // how strong lamps look beside the light of the sky
+  uPane: { value: new Color(0.075, 0.1, 0.17) }, uOpenSky: { value: new Color(1, 1, 1) }, // what a room gets from outside: through its windows, or while it has no roof
+  uEyes: { value: 0 }, // 1 when eyes have got used to the dark, close to something at night
   uVisit: { value: new Vector4(9999, 0, 9999, 0) }, // where the trees being visited stand: they are drawn whole, so their pictures step aside
   uCut: { value: 0.06 }, // how much of a leaf's soft edge is kept. Without smoothing, edges are cut hard
   uFine: { value: 0.002 }, // how wide the thinnest leaf is drawn, for each metre away from you
 } satisfies Record<string, IUniform>;
 
 export const AIR = /* glsl */ `
-uniform float uTime, uThick, uSky, uCalm, uCut, uDawn, uDay, uNight;
-uniform vec3 uSunDir, uSunCol, uGlowDir, uHazeCool, uHazeWarm;
+uniform float uTime, uThick, uSky, uCalm, uCut, uDawn, uDay, uNight, uLamps, uEyes;
+uniform vec3 uSunDir, uSunCol, uGlowDir, uHazeCool, uHazeWarm, uPane;
 uniform vec3 uSH[9];
 uniform vec4 uLamp[${LAMPS}];
 uniform vec3 uLampCol[${LAMPS}];
@@ -39,8 +41,8 @@ vec3 skyLight(vec3 n){
     + uSH[6]*(.743125*n.z*n.z - .247708) + .429043*uSH[8]*(n.x*n.x - n.y*n.y);
   c = max(c, vec3(.02)) * uSky / 3.14159;
   if (uDawn > 0.) c = mix(c, mix(vec3(.13, .105, .095), vec3(.2, .225, .29), n.y * .5 + .5) + vec3(.5, .25, .13) * pow(max(dot(n, normalize(uGlowDir + vec3(0., .25, 0.))), 0.), 2.), uDawn);
-  c = mix(c, mix(vec3(.17, .17, .15), vec3(.4, .47, .58), n.y * .5 + .5), uDay);
-  return c * mix(vec3(1.), vec3(.13, .19, .34), uNight);
+  c = mix(c, mix(vec3(.25, .25, .21), vec3(.52, .6, .72), n.y * .5 + .5), uDay);
+  return c * mix(vec3(1.), vec3(.13, .19, .34) * (1. + 2.4 * uEyes), uNight);
 }
 // Warm pools around windows and lamps. thin: how much light passes through (petals, leaves, paper)
 vec3 lampLight(vec3 p, vec3 n, float thin){
@@ -51,7 +53,7 @@ vec3 lampLight(vec3 p, vec3 n, float thin){
     vec3 d = uLamp[i].xyz - p; float r = length(d), a = max(0., 1. - r / uLamp[i].w), k = dot(n, d) / max(r, .01);
     s += uLampCol[i] * a * a * mix(max(k * .8 + .2, 0.), abs(k) * .5 + .5, thin) / (1. + r * r * .05);
   }
-  return s;
+  return s * uLamps;
 }
 float through(float a, float b){ float d = b - a; return abs(d) < .002 ? exp(-a) : (exp(-a) - exp(-b)) / d; }
 float sheet(float from, float to, float y, float w){ float d = to - from; return abs(d) < .5 ? exp(-pow((from - y) / w, 2.)) : abs(atan((to - y) / w * 1.6) - atan((from - y) / w * 1.6)) * w * .72 / abs(d); }
@@ -73,7 +75,7 @@ vec3 airAt(vec3 c, vec3 p){
   c = mix(mistCol, c, exp(-low - band - thick));
   if (L > 38. && uCalm < .5) for (int i = 0; i < ${LAMPS - 2}; i++) { // damp air glows around windows and lamps
     vec3 to = uLamp[i].xyz - cameraPosition; float t = dot(to, d); vec3 miss = to - d * min(t, L); float r2 = dot(miss, miss);
-    c += uLampCol[i] * .017 * (.5 + n1) * uLamp[i].w * .06 / (1. + r2 * 34. / (uLamp[i].w * uLamp[i].w)) * smoothstep(-14., 6., L - t);
+    c += uLampCol[i] * uLamps * .017 * (.5 + n1) * uLamp[i].w * .06 / (1. + r2 * 34. / (uLamp[i].w * uLamp[i].w)) * smoothstep(-14., 6., L - t);
   }
   return c;
 }
@@ -233,33 +235,7 @@ export function foliage(opts: { map?: Texture; normals?: Texture; flat?: boolean
   return m;
 }
 
-// The brightest part of the sky, treated as one very soft light: from the left in the evening, from behind the far shore at first light
+// The brightest part of the sky, treated as one very soft light. light.ts moves it through the day
 export const key = { dir: { value: v3(-0.84, 0.5, 0.2).normalize() }, col: { value: new Color(0.5, 0.4, 0.42) } };
 
 export const over = (m: Material) => Object.assign(m, { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
-
-const DAY = { glow: v3(-0.5, 0, 0.86), cool: new Color(0.36, 0.44, 0.55), warm: new Color(0.5, 0.52, 0.54), sun: new Color(1.5, 1.42, 1.28), key: v3(-0.5, 0.8, 0.34), keyCol: new Color(1.45, 1.36, 1.2) };
-const NIGHT = { glow: v3(0.6, 0, -0.8), cool: new Color(0.014, 0.021, 0.045), warm: new Color(0.022, 0.03, 0.058), sun: new Color(0.1, 0.13, 0.22), key: v3(0.5, 0.7, 0.3), keyCol: new Color(0.075, 0.1, 0.17) };
-const LIGHTS = {
-  evening: { glow: v3(-0.98, 0, -0.17), cool: new Color(0.088, 0.108, 0.172), warm: new Color(0.4, 0.245, 0.2), sun: 1, key: v3(-0.84, 0.5, 0.2), keyCol: new Color(0.5, 0.4, 0.42) },
-  dawn: { glow: v3(-0.36, 0, -0.93), cool: new Color(0.25, 0.262, 0.33), warm: new Color(0.7, 0.44, 0.33), sun: 0, key: v3(-0.62, 0.42, -0.66), keyCol: new Color(0.62, 0.42, 0.32) },
-};
-/** The first days are seen at first light. As days gather, the light moves on to the evening. */
-export const dawnOf = (days: number) => { const t = Math.min(1, Math.max(0, (days - 1) / 58)); return 1 - t * t * (3 - 2 * t); };
-/** The four lights of a day. Chosen by the clock, never by what was logged. */
-export type Hour = "morning" | "day" | "evening" | "night";
-export function setHour(h: Hour) {
-  setDawn(h === "morning" ? 1 : 0);
-  air.uDay.value = h === "day" ? 1 : 0; air.uNight.value = h === "night" ? 1 : 0;
-  const l = h === "day" ? DAY : h === "night" ? NIGHT : null; if (!l) return;
-  air.uGlowDir.value.copy(l.glow).normalize(); air.uHazeCool.value.copy(l.cool); air.uHazeWarm.value.copy(l.warm); air.uSunCol.value.copy(l.sun);
-  key.dir.value.copy(l.key).normalize(); key.col.value.copy(l.keyCol);
-}
-export function setDawn(k: number) {
-  const { evening: e, dawn: d } = LIGHTS;
-  air.uDawn.value = k; air.uDay.value = air.uNight.value = 0;
-  air.uGlowDir.value.lerpVectors(e.glow, d.glow, k).normalize();
-  air.uHazeCool.value.lerpColors(e.cool, d.cool, k); air.uHazeWarm.value.lerpColors(e.warm, d.warm, k);
-  air.uSunCol.value.setRGB(2.5, 1.12, 0.66).multiplyScalar(e.sun + (d.sun - e.sun) * k);
-  key.dir.value.lerpVectors(e.key, d.key, k).normalize(); key.col.value.lerpColors(e.keyCol, d.keyCol, k);
-}

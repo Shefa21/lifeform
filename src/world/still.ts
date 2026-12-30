@@ -1,6 +1,6 @@
 // One still picture of the valley, for Today. The upper part is the valley, the lower part is calm dark water to write on.
 // The same steps make the pictures that come with the app and the one of your own valley.
-import type { Hour } from "./air";
+import type { Hour } from "./light";
 
 export type Shape = "tall" | "wide";
 /** Where the picture is taken from, and its size in dots. */

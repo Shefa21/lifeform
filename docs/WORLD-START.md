@@ -24,7 +24,7 @@ Tapping a tree, and tapping January's mountain:
 - **A month with an entry** raises its own mountain. Every logged day lifts it. A month with all its days logged stands at full height.
 - **A missed day** adds nothing and takes nothing away.
 - **Places are fixed.** All 366 trees, February 29 included, and all 12 mountains have their spot now. January 1 to 7 were chosen by hand, so the first week is visible from the shore.
-- **The light** starts as first light and becomes the approved dusk over about the first 59 logged days.
+- **The light** is first light until the first entry. Since December 31 the user's clock decides after that, see `WORLD-LIGHT.md`. In these pictures it still changes slowly to dusk.
 - **The exercise steps** start on a low bare slope.
 
 ## The second year

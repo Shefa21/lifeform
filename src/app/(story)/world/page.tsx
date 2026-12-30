@@ -17,5 +17,5 @@ export default async function WorldPage({ searchParams }: PageProps<"/world">) {
   if (!WORLD_READY) notFound();
   const today = localDate(new Date(), timeZone);
   const data = worldSchema.parse(must(await supabase.rpc("world_data", { today })));
-  return list ? <WorldList data={data} today={today} /> : <WorldView userId={id} data={data} today={today} fresh={data.entries.find((e) => e.id === (saved ?? at))?.id} standing={!saved} />;
+  return list ? <WorldList data={data} today={today} /> : <WorldView userId={id} data={data} today={today} timeZone={timeZone} fresh={data.entries.find((e) => e.id === (saved ?? at))?.id} standing={!saved} />;
 }
