@@ -200,6 +200,6 @@ export function lake(p: Pictures, deep: [Uint8Array, Uint8Array], size: number, 
   m.rotation.x = -Math.PI / 2; m.position.z = -500;
   const draw = m.onBeforeRender;
   let n = 0;
-  m.onBeforeRender = (...a) => { if (n++ % every === 0) draw.apply(m, a); }; // on weak phones the mirror is refreshed every other frame
+  m.onBeforeRender = (...a) => { if (n < 4 || n % every === 0) draw.apply(m, a); n++; }; // on weak phones the mirror is refreshed every other frame, but never missing at the start
   return m;
 }
