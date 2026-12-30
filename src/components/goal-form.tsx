@@ -29,33 +29,33 @@ export function GoalForm({ existing, canDelete = false }: { existing?: Existing;
         run(() => saveGoal({ ...goal, id: existing?.id ?? newId, target_date: goal.target_date || null }, !existing));
       }}
     >
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex items-center justify-between gap-4">
         <h1>{existing ? "Edit goal" : "New goal"}</h1>
         <Link href={existing ? `/goals/${existing.id}` : "/goals"} className="button-quiet">Cancel</Link>
       </header>
 
-      <div className="mt-5 space-y-6 pb-6">
+      <div className="mt-5 space-y-7 pb-6">
         <div>
           <label className="label" htmlFor="name">Name</label>
-          <input id="name" className="field" maxLength={120} autoComplete="off" value={goal.name} onChange={(e) => set({ name: e.target.value })} />
+          <input id="name" className="field say text-[2.13rem]!" maxLength={120} autoComplete="off" value={goal.name} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div>
           <label className="label" htmlFor="starting">Where are you now?</label>
           <textarea id="starting" rows={2} className="field" maxLength={1000} value={goal.starting_point} onChange={(e) => set({ starting_point: e.target.value })} />
         </div>
         <div>
-          <label className="label" htmlFor="target">Target <span className="font-normal text-ink/75">(optional)</span></label>
+          <label className="label" htmlFor="target">Target (optional)</label>
           <textarea id="target" rows={2} className="field" maxLength={1000} value={goal.target} onChange={(e) => set({ target: e.target.value })} />
         </div>
         <div>
-          <label className="label" htmlFor="target-date">Date <span className="font-normal text-ink/75">(optional)</span></label>
+          <label className="label" htmlFor="target-date">Date (optional)</label>
           <input id="target-date" type="date" className="field" value={goal.target_date} onChange={(e) => set({ target_date: e.target.value })} />
         </div>
 
         {existing ? (
           <fieldset>
             <legend className="label">Status</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap">
               {goalStatuses.map((s) => (
                 <label key={s} className="choice">
                   <input type="radio" name="status" className="sr-only" checked={goal.status === s} onChange={() => set({ status: s })} />
@@ -68,7 +68,7 @@ export function GoalForm({ existing, canDelete = false }: { existing?: Existing;
 
         {existing && canDelete ? (
           confirmDelete ? (
-            <div className="bg-lichen/60 px-4 py-2">
+            <div>
               <p>Delete this goal? This can&apos;t be undone.</p>
               <div className="flex gap-6">
                 <button type="button" className="button-quiet" disabled={pending} onClick={() => run(() => deleteGoal(existing.id), undefined, NOT_DELETED)}>Delete it</button>
@@ -81,7 +81,7 @@ export function GoalForm({ existing, canDelete = false }: { existing?: Existing;
         ) : null}
       </div>
 
-      <div className="sticky bottom-0 mt-auto space-y-3 border-t border-lichen bg-mist pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 mt-auto space-y-3 bg-deep pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ErrorText>{error}</ErrorText>
         <button type="submit" className="button-main" disabled={pending || !ready}>{pending ? "Saving…" : "Save"}</button>
       </div>

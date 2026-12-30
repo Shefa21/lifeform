@@ -1,12 +1,15 @@
-import { Tabs } from "@/components/tabs";
+import { Water } from "@/components/water";
+import css from "@/components/water.module.css";
+import { localDate, localHour } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase";
+import { hourOf, stageOf } from "@/lib/today";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { worldOn } = await requireUser();
+  const { supabase, id, timeZone, worldOn } = await requireUser();
+  const now = new Date(), { count } = await supabase.from("activities").select("id", { count: "exact", head: true });
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-5 md:flex-col-reverse md:justify-end">
-      <main className="flex flex-1 flex-col pt-[max(1.25rem,env(safe-area-inset-top))] md:flex-none md:pb-16">{children}</main>
-      <Tabs world={worldOn} />
-    </div>
+    <Water userId={id} today={localDate(now, timeZone)} timeZone={timeZone} hour={hourOf(localHour(now, timeZone))} stage={stageOf(count ?? 0)} worldOn={worldOn}>
+      <div className={css.body}>{children}</div>
+    </Water>
   );
 }

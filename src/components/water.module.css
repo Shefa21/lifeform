@@ -1,0 +1,72 @@
+/* The frame of every page: the valley above, dark water below, and the ways out at the foot.
+   The picture is 900 by 1948 on a phone and 1440 by 900 on a laptop. Its water begins 45% and 52% down, and words begin there. */
+.page {
+  --edge: 1.25rem;
+  /* How far down the words begin. The picture is moved so that its water starts there too */
+  --from: 25svh;
+  --lift: calc(var(--from) - 97.4vw);
+  --ways: calc(3.25rem + env(safe-area-inset-bottom));
+  --foot: var(--ways);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--from) var(--edge) var(--foot);
+  background: var(--deep);
+}
+/* Today shows more of the valley */
+.page[data-today] { --from: min(97.4vw, 50svh); --foot: calc(8.25rem + env(safe-area-inset-bottom)); }
+
+.valley { position: absolute; z-index: -1; top: var(--lift); left: 0; width: 100%; height: auto; aspect-ratio: 900 / 1948; }
+.valley img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; mask-image: linear-gradient(#000 60%, transparent 96%); }
+/* Pages of words: less light on the water, so that small titles read well */
+.page:not([data-today]) .valley img { mask-image: linear-gradient(#000 42%, rgb(0 0 0 / 0.38) 48%, transparent 74%); }
+/* Another day is remembered, not seen */
+.page[data-past] .valley img { filter: saturate(0.45) brightness(0.8); }
+
+.body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* The water closes over what scrolls under it */
+.foot { position: fixed; z-index: 1; right: 0; bottom: 0; left: 0; padding: 2.6rem var(--edge) env(safe-area-inset-bottom); background: linear-gradient(transparent, var(--deep) 2.3rem); pointer-events: none; }
+.foot > * { pointer-events: auto; }
+.tabs { display: flex; justify-content: space-between; margin: 0 -0.4rem; }
+.tabs a { display: grid; place-items: center; min-height: 3.25rem; padding: 0 0.4rem; font-size: 0.95rem; opacity: 0.82; }
+.tabs a[aria-current] { opacity: 1; color: var(--lamp); }
+/* A page's one action, in the place where Today has its writing line */
+.action { position: sticky; z-index: 2; bottom: var(--ways); margin: auto calc(-1 * var(--edge)) 0; padding: 2.6rem var(--edge) 0; background: linear-gradient(transparent, var(--deep) 2.3rem); }
+.action a { min-height: 3.1rem; font-size: 1.68rem; }
+
+@media (max-height: 44rem) {
+  .page[data-today] { --from: min(97.4vw, 38svh); }
+}
+@media (max-height: 28rem) {
+  .page, .page[data-today] { --from: 12svh; }
+  .tabs a { min-height: 2.75rem; }
+}
+
+@media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
+  /* The ways out stand on the left, the page on the right */
+  .page, .page[data-today] {
+    --edge: clamp(2rem, 4.5vw, 5rem);
+    --side: 15rem;
+    --gap: clamp(1rem, 3vw, 4rem);
+    --from: min(33.5vw, 34svh);
+    --lift: calc(var(--from) - 33.5vw);
+    --ways: 1.4rem;
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 58rem);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--gap);
+    font-size: 1.08rem;
+  }
+  .page[data-today] { --from: min(33.5vw, 54svh); --foot: 8rem; }
+  .valley { aspect-ratio: 1440 / 900; }
+  .body { grid-area: 1 / 2 / span 3; }
+  .foot { padding: 3rem var(--edge) 1.4rem; display: grid; grid-template-columns: var(--side) minmax(0, 58rem); column-gap: var(--gap); align-items: end; }
+  .tabs { position: fixed; bottom: 1.5rem; left: var(--edge); display: grid; justify-items: start; margin: 0; }
+  .tabs a { min-height: 2.1rem; padding: 0; font-size: 1.08rem; }
+  .tabs a:hover { opacity: 1; }
+  .action a { min-height: 3.9rem; font-size: 2.24rem; }
+}

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { shortMinutes } from "@/lib/minutes";
 import { forgetPictures, isKept, keepPictures, pictureKey, showPicture, signOf } from "@/lib/own-valley";
 import { hourOf, HOURS, isBangla, sizeFor, stageOf } from "@/lib/today";
+import { paints } from "@/lib/story-colours";
 import { pictureOf, scaleOf } from "@/world/objects";
 import { brightness } from "@/world/still";
 import { PLACE_IDS } from "@/world/town";
@@ -45,8 +46,8 @@ describe("Today", () => {
     expect(new Set(sizes).size).toBe(6);
   });
   it("keeps every word readable on the water of every light", () => {
-    const css = readFileSync("src/components/today.module.css", "utf8"), light = (hex: string) => brightness(...(hex.match(/\w\w/g)!.map((x) => parseInt(x, 16)) as [number, number, number]));
-    const words = [css.match(/--paper: #(\w+)/)![1], css.match(/--lamp: #(\w+)/)![1]], water = [...css.matchAll(/--deep: #(\w+)/g)].map((m) => m[1]);
+    const css = readFileSync("src/app/globals.css", "utf8"), light = (hex: string) => brightness(...(hex.match(/\w\w/g)!.map((x) => parseInt(x, 16)) as [number, number, number]));
+    const words = [css.match(/--paper: #(\w+)/)![1], css.match(/--lamp: #(\w+)/)![1], ...Object.values(paints).map((p) => p.name.slice(1))], water = [...css.matchAll(/--deep: #(\w+)/g)].map((m) => m[1]);
     expect(water).toHaveLength(4);
     for (const w of words) for (const d of water) expect((light(w) + 0.05) / (light(d) + 0.05)).toBeGreaterThan(7);
   });

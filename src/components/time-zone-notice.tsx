@@ -17,7 +17,7 @@ export function TimeZoneNotice({ timeZone }: { timeZone: string }) {
   if (!device || offset(device) === offset(timeZone)) return null;
   const place = (zone: string) => zone.split("/").pop()?.replaceAll("_", " ");
   return (
-    <div className="mt-4 bg-lichen/60 px-4 py-2">
+    <div className="mb-2">
       <p>
         Your phone is on {place(device)} time. LIFEFORM is on {place(timeZone)} time.
       </p>

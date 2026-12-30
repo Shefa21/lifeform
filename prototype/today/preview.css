@@ -1,13 +1,3 @@
-body:has(#root) { --font-say: "anek-heavy latin", "anek-heavy bengali"; --font-tell: "anek-light latin", "anek-light bengali"; }
-/* 1 is what the page itself says: Anek, heavy and condensed, with light details */
-[data-type="2"] main {
-  --say: "alkatra latin", "alkatra bengali"; --say-weight: 500; --say-size: 0.98; --say-lines: 1.08; --say-lines-bn: 1.22; --say-track: 0;
-  --tell: "alkatra latin", "alkatra bengali"; --tell-weight: 400; --tell-size: 0.98rem;
-}
-[data-type="3"] main {
-  --say: "ysabeau latin", "noto-serif bengali"; --say-weight: 300; --say-size: 1.1; --say-lines: 1.08; --say-lines-bn: 1.32; --say-track: -0.012em;
-  --tell: "ysabeau latin", "noto-serif bengali"; --tell-weight: 500; --tell-size: 1.02rem;
-}
 /* The switches belong to this preview, not to the page */
 .switches { position: fixed; z-index: 5; top: max(8px, env(safe-area-inset-top)); left: 8px; display: grid; gap: 2px; font: 600 13px/1 system-ui, sans-serif; color: #fff; }
 .switches div { display: flex; align-items: center; background: rgb(10 14 22 / 0.62); border-radius: 4px; width: fit-content; }

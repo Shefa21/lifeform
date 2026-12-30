@@ -23,7 +23,7 @@ class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
     if (!this.state.failed) return this.props.children;
     return (
       <main className="mx-auto max-w-xl space-y-4 px-5 pt-16">
-        <h1>The valley didn&apos;t open</h1>
+        <h1 className="say text-[3.2rem]">The valley didn&apos;t open</h1>
         <p>Everything you&apos;ve logged is safe. The list shows the same things.</p>
         <Link href="/world?view=list" className="button-main">Open the list</Link>
         <Link href="/" className="button-quiet">Back to Today</Link>

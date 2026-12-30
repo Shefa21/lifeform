@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDate } from "@/lib/dates";
-import { formatMinutes } from "@/lib/minutes";
+import { formatMinutes, shortMinutes } from "@/lib/minutes";
 import type { WorldData } from "@/lib/world";
 import { isOpen, parsePeriod } from "@/lib/periods";
 import { monthsOf, PLACE_IDS, PLACES, townOf } from "@/world/town";
@@ -16,23 +16,23 @@ export function WorldList({ data, today }: { data: WorldData; today: string }) {
         <Link href="/" className="button-quiet">Today</Link>
         <Link href="/world" className="button-quiet">Open the valley</Link>
       </div>
-      <h1 className="mt-1">World</h1>
+      <h1 className="say mt-3 text-[3.2rem]">World</h1>
       {built.length === 0 ? <p className="mt-3">{months.length ? "No buildings yet." : "Bare ground and still water. Your first entry plants the first tree."}</p> : null}
-      <div className="mt-5 divide-y divide-lichen border-y border-lichen empty:hidden">
+      <div className="mt-5 empty:hidden">
         {built.map((id) => {
           const pieces = [...town.places[id]!.pieces].sort((a, b) => b.date.localeCompare(a.date) || b.piece! - a.piece!);
           return (
             <details key={id}>
-              <summary className="flex min-h-13 items-center justify-between gap-4 hover:bg-lichen/50">
-                <span className="font-semibold">{PLACES[id].name}</span>
+              <summary className="flex min-h-13 items-center justify-between gap-4 hover:text-white">
+                <span className="say text-[1.7rem]">{PLACES[id].name}</span>
                 <span className="hint">{pieces.length.toLocaleString("en-US")} {pieces.length === 1 ? "entry" : "entries"}</span>
               </summary>
               <ul className="pb-3">
                 {pieces.map((e) => (
                   <li key={e.id} className="[contain-intrinsic-size:auto_4.5rem] [content-visibility:auto]">
-                    <Link href={`/activities/${e.id}`} prefetch={false} className="block py-2.5 hover:bg-lichen/50">
-                      <span className="block break-words">{e.text}</span>
-                      <span className="hint">{formatDate(e.date)} · {e.minutes === null ? "No time given" : formatMinutes(e.minutes)}{e.goal ? ` · ${e.goal}` : ""}</span>
+                    <Link href={`/activities/${e.id}`} prefetch={false} className="block py-2.5 hover:text-white">
+                      <span className="block text-lg break-words">{e.text}</span>
+                      <span className="hint">{formatDate(e.date)} · {e.minutes === null ? "No time given" : shortMinutes(e.minutes)}{e.goal ? ` · ${e.goal}` : ""}</span>
                     </Link>
                   </li>
                 ))}
@@ -41,25 +41,25 @@ export function WorldList({ data, today }: { data: WorldData; today: string }) {
           );
         })}
       </div>
-      {months.length ? <h2 className="mt-8 font-semibold">Mountains and trees</h2> : null}
-      <div className="mt-3 divide-y divide-lichen border-y border-lichen empty:hidden">
+      {months.length ? <h2 className="mt-10 opacity-80">Mountains and trees</h2> : null}
+      <div className="mt-3 empty:hidden">
         {months.map((m) => {
           const days = [...town.days.keys()].filter((d) => d.startsWith(m)).reverse();
           return (
             <details key={m}>
-              <summary className="flex min-h-13 items-center justify-between gap-4 hover:bg-lichen/50">
-                <span className="font-semibold">{nameOf(m)}</span>
+              <summary className="flex min-h-13 items-center justify-between gap-4 hover:text-white">
+                <span className="say text-[1.7rem]">{nameOf(m)}</span>
                 <span className="hint">{days.length} {days.length === 1 ? "tree" : "trees"}</span>
               </summary>
               {isOpen(parsePeriod(m)!, today) ? <Link href={`/wrapped/${m}`} className="button-quiet">Open {nameOf(m).split(" ")[0]}’s Wrapped</Link> : null}
               <ul className="pb-3">
-                {days.map((d) => <li key={d}><Link href={d === today ? "/" : `/?d=${d}`} prefetch={false} className="block py-2.5 hover:bg-lichen/50">{formatDate(d)}</Link></li>)}
+                {days.map((d) => <li key={d}><Link href={d === today ? "/" : `/?d=${d}`} prefetch={false} className="block py-2.5 hover:text-white">{formatDate(d)}</Link></li>)}
               </ul>
             </details>
           );
         })}
       </div>
-      <h2 className="mt-8 font-semibold">Fog this month</h2>
+      <h2 className="mt-10 opacity-80">Fog this month</h2>
       {heavy.length === 0 ? <p className="hint">None.</p> : (
         <ul>
           {heavy.map((f) => (

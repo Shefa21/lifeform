@@ -5,18 +5,18 @@
 .top { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: flex; gap: 8px; }
 .bottom { position: absolute; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
 .bottom button, .bottom article { pointer-events: auto; }
-.button, .main { display: inline-flex; align-items: center; text-decoration: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.button, .main { display: inline-flex; align-items: center; text-decoration: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 6px; font: 800 17px/1 var(--say, sans-serif); cursor: pointer; }
 .button { background: rgb(22 25 38 / 0.72); color: #fff; }
 .main { background: #ffd9a0; color: #221c14; }
 .button:hover { background: rgb(40 45 64 / 0.85); }
 .button:focus-visible, .main:focus-visible { outline: 3px solid #ffd9a0; outline-offset: 2px; }
 .button:disabled { opacity: 0.4; cursor: default; }
 .title { margin: 0; display: flex; gap: 12px; align-items: baseline; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
-.title b { font-size: 22px; font-weight: 650; }
+.title b { font-family: var(--say, sans-serif); font-size: 26px; font-weight: 800; }
 .places { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; }
 .card { box-sizing: border-box; width: min(440px, 100%); padding: 16px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.86); user-select: text; -webkit-user-select: text; }
 .card p { margin: 0 0 4px; color: #d5d4de; }
-.card .text { margin-bottom: 8px; font-size: 19px; line-height: 1.5; color: #fff; overflow-wrap: anywhere; max-height: 34vh; overflow-y: auto; }
+.card .text { margin-bottom: 8px; font-family: var(--say, sans-serif); font-weight: 800; font-size: 26px; line-height: 1.12; color: #fff; overflow-wrap: anywhere; max-height: 34vh; overflow-y: auto; }
 .said { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow-y: auto; }
 .said li { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; }
 .said span { overflow-wrap: anywhere; min-width: 0; }

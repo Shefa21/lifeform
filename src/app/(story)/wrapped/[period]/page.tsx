@@ -8,6 +8,7 @@ import { isOpen, parsePeriod } from "@/lib/periods";
 import { buildStory, wrappedSchema } from "@/lib/story";
 import { paintsFor } from "@/lib/story-colours";
 import { requireUser } from "@/lib/supabase";
+import { stageOf } from "@/lib/today";
 
 export const metadata: Metadata = { title: "Wrapped" };
 
@@ -32,11 +33,13 @@ export default async function StoryPage({ params }: PageProps<"/wrapped/[period]
   if (!wrapped || wrapped.activities === 0) {
     return (
       <main className="mx-auto max-w-xl space-y-4 px-5 pt-16">
-        <h1>{period.title}</h1>
+        <h1 className="say text-[3.2rem]">{period.title}</h1>
         <p>{closed ? `Opens on ${formatDate(period.end)}.` : "Nothing was logged in this time."}</p>
         <Link href="/wrapped" className="button-quiet">Back to Wrapped</Link>
       </main>
     );
   }
-  return <Story screens={buildStory(period, wrapped)} paints={paintsFor(period)} title={period.title} />;
+  // The cover shows the valley as grown as it was when this time ended
+  const { count } = await supabase.from("activities").select("id", { count: "exact", head: true }).lte("local_date", period.end);
+  return <Story stage={stageOf(count ?? 0)} hour={period.kind === "month" ? "evening" : "night"} screens={buildStory(period, wrapped)} paints={paintsFor(period)} title={period.title} />;
 }

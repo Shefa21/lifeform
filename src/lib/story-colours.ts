@@ -1,28 +1,29 @@
 import type { Period } from "./periods";
 
-const ink = "#1F2D27", mist = "#F5F7F2", lichen = "#D8E0CF", river = "#2B6675", marigold = "#DFA126", hibiscus = "#AE3448";
+// The valley's own colours: its water at night and by day, its lanterns, its embers and its first light.
+const night = "#131B25", lake = "#1F5A5E", lamp = "#F4BD6E", ember = "#A5362F", dawn = "#EBC4AE", paper = "#F7F1E5", dark = "#23150F";
 
-/** `mark` is for bars and shapes. Every pair is contrast-checked in tests. */
-export type Paint = { ground: string; text: string; mark: string; shape: string };
+/** `mark` is for bars. `name` is the same colour as light, for a title on dark water. Every pair is contrast-checked in tests. */
+export type Paint = { ground: string; text: string; mark: string; name: string };
 export const paints = {
-  ink: { ground: ink, text: mist, mark: marigold, shape: hibiscus },
-  marigold: { ground: marigold, text: ink, mark: ink, shape: hibiscus },
-  hibiscus: { ground: hibiscus, text: mist, mark: mist, shape: marigold },
-  river: { ground: river, text: mist, mark: mist, shape: marigold },
-  lichen: { ground: lichen, text: ink, mark: hibiscus, shape: river },
+  night: { ground: night, text: paper, mark: lamp, name: paper },
+  lamp: { ground: lamp, text: dark, mark: dark, name: lamp },
+  ember: { ground: ember, text: paper, mark: "#FFD9A0", name: "#FF9F82" },
+  lake: { ground: lake, text: paper, mark: lamp, name: "#8ED3CF" },
+  dawn: { ground: dawn, text: dark, mark: ember, name: dawn },
 } satisfies Record<string, Paint>;
 type Name = keyof typeof paints;
 
 // Twelve months, twelve combinations. The first is the cover.
 export const monthCombinations: [Name, Name, Name][] = [
-  ["river", "lichen", "ink"], ["hibiscus", "ink", "lichen"], ["lichen", "marigold", "river"],
-  ["marigold", "river", "lichen"], ["river", "marigold", "hibiscus"], ["hibiscus", "lichen", "river"],
-  ["marigold", "hibiscus", "ink"], ["ink", "marigold", "river"], ["lichen", "hibiscus", "marigold"],
-  ["marigold", "ink", "hibiscus"], ["ink", "river", "marigold"], ["hibiscus", "marigold", "ink"],
+  ["lake", "dawn", "night"], ["ember", "night", "dawn"], ["dawn", "lamp", "lake"],
+  ["lamp", "lake", "dawn"], ["lake", "lamp", "ember"], ["ember", "dawn", "lake"],
+  ["lamp", "ember", "night"], ["night", "lamp", "lake"], ["dawn", "ember", "lamp"],
+  ["lamp", "night", "ember"], ["night", "lake", "lamp"], ["ember", "lamp", "night"],
 ];
 const longCombinations: Record<"half" | "year", Name[]> = {
-  half: ["marigold", "ink", "hibiscus", "lichen", "river"],
-  year: ["ink", "hibiscus", "marigold", "river", "lichen"],
+  half: ["lamp", "night", "ember", "dawn", "lake"],
+  year: ["night", "ember", "lamp", "lake", "dawn"],
 };
 
 export function paintsFor(period: Pick<Period, "kind" | "start">): Paint[] {

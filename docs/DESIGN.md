@@ -1,19 +1,26 @@
 # LIFEFORM: design
 
-STATUS: APPROVED (December 29, 2026). The new Today page is being designed on the branch `valley`: the founder still has to choose its type. After that, Add, Goals, Wrapped and Settings get the same style. Until then they look as described in "Colour" and "Type" under "The other pages".
+STATUS: APPROVED (December 29, 2026). Anek was chosen on December 30, 2026, and every page now follows Today. This is built on the branch `valley`. The live app keeps its first look until that branch goes live.
 
 ## Main idea
-Today is a view of your valley right now, with what you did written across it. The picture and your own sentences are the design. Everything else is small and quiet.
+Today is a view of your valley right now, with what you did written across it. The picture and your own sentences are the design. Everything else is small and quiet. The other pages are the same place: less sky, more water, and the words you gave your goals and categories.
 
 ## Simplicity rules
 - Each screen has one purpose and one main action.
 - Tabs: **Today, Goals, Wrapped**. **World** appears as a fourth tab only when turned on.
-- On Today, Settings is the last word in the row of tabs. On the other pages it is still behind the user's initial.
+- Settings is the last word in the row of tabs, on every page.
 - Hide anything unfinished or empty.
 - No statistics on Today, apart from that day's entries.
-- No cards, boxes, borders or pill shapes on Today.
+- No cards, boxes, borders or pill shapes, on any page. Only the few buttons in the World have a dark backing, because the view behind them moves. A field to write in is one line. A choice is a word, and the chosen one is lit and underlined. A button is a word.
 - No red badges, streaks or "you missed a day" messages.
 - Before building a screen, list everything on it and say what could be removed.
+
+## Every page
+- The valley above, dark water below, and the ways out at the foot. On a laptop the ways out stand on the left
+- What people wrote or named is heavy and large. What the app says is light and small, also the title of a tab
+- A page's one action stands where Today has its writing line
+- Forms show only the water, so that nothing competes with what is being written
+- All of it is in `src/app/globals.css` and `src/components/water.tsx`
 
 ## Screens
 
@@ -49,11 +56,13 @@ Today is a view of your valley right now, with what you did written across it. T
 **Goals**
 - A short list with name and total time
 - Opening one shows the starting point, target and activities
+- The names are written as large as the sentences on Today
 
 **Wrapped**
-- Finished ones as covers, newest first
+- The list is only their names, newest first, each in its own light. The longer the time, the larger the name
 - Opens as a full-screen story. Tap to move, hold to pause, with a visible close button
-- One fact per screen, in very large type
+- It begins and ends in the valley, as grown as it was when that time ended: at dusk for a month, at night for a half-year or year
+- One fact per screen, in very large type, always standing where the cover's words stood
 - Each month has its own colour combination from the palette
 - The chart is a plain bar list with labels and times
 
@@ -70,49 +79,42 @@ Today is a view of your valley right now, with what you did written across it. T
 - Reduced motion is respected
 - A list view with the same information, for weak phones and screen readers
 
-## Today: limits
+## Limits
 - One picture is loaded, under 200 KB. `src/world/still.ts` makes every picture, and darkens the water until white text on it has a contrast of at least 7 to 1
 - Object pictures are 4 to 7 KB each
 - Phone and laptop have their own picture and their own layout
 - With reduced motion, nothing moves: a new object is simply there
 
-## Today: colour
+## Colour
 | Name | Hex | Use |
 |---|---|---|
 | Paper | `#F7F1E5` | All words |
-| Lamp | `#F4BD6E` | Time, the open tab, the waiting cursor, Save. The colour of the lanterns |
+| Lamp | `#F4BD6E` | Time, the open tab, the waiting cursor, the chosen word, Save and links. The colour of the lanterns |
 | Water, morning | `#1D2325` | Under the words |
 | Water, day | `#16302F` | Under the words |
 | Water, evening | `#131B25` | Under the words |
 | Water, night | `#04070F` | Under the words |
 
-## Today: type
-Not chosen yet. Three options, each with matching Bangla, all under the SIL Open Font License:
-1. **Anek Latin and Anek Bangla**: sentences at weight 800 and 75% width, details at weight 300
-2. **Alkatra**: one slanted, brush-cut design in both scripts, sentences at 500, details at 400
-3. **Ysabeau with Noto Serif Bengali**: sentences light (300) and quiet, details at 500
+Wrapped has colours of its own, taken from the same valley. A month is a combination of three.
 
-The branch uses option 1 until then. Only the weights in use are loaded. The files are in `src/fonts`. Bangla gets more room between lines than Latin. Numbers are always full height, so 30 never reads as "3o". When one is chosen, delete the others.
-
-## The other pages: colour
-| Name | Hex | Use |
+| Name | Hex | From |
 |---|---|---|
-| Forest ink | `#1F2D27` | Text, dark Wrapped screens |
-| Mist | `#F5F7F2` | Background |
-| Lichen | `#D8E0CF` | Quiet surfaces |
-| River | `#2B6675` | Main button and links |
-| Marigold | `#DFA126` | Wrapped, new growth |
-| Hibiscus | `#AE3448` | Wrapped |
+| Night | `#131B25` | The water in the evening |
+| Lamp | `#F4BD6E` | The lanterns |
+| Ember | `#A5362F` | The fire |
+| Lake | `#1F5A5E` | The water by day |
+| Dawn | `#EBC4AE` | The first light |
 
-On Goals, Settings and forms, use only the first four. Check text contrast on every Wrapped combination.
+Every pair of text and ground is checked in the tests: words at least 4.5 to 1, bars at least 3 to 1.
 
-## The other pages: type
-- **Tiro Bangla**: Wrapped text and large titles
-- **Anek Latin with Anek Bangla**: everything else
+## Type
+One family in two voices, with Bangla drawn by the same designers: **Anek Latin and Anek Bangla**, under the SIL Open Font License.
+- **Heavy**: weight 800, 75% width. Everything people wrote or named, the facts in Wrapped, and the one action
+- **Light**: weight 300. Dates, times, categories, labels and help
 
-Both choices are meant to cover Latin and Bangla. Confirm coverage and licences before use. Body text is at least 16px.
+Only these four files are loaded, 18 to 56 KB each, and Bangla only when there is some. They are in `src/fonts`. Bangla gets more room between lines than Latin. Numbers are always full height, so 30 never reads as "3o". Small text is at least 15px, and text in a form at least 16px.
 
-On Today, show time short and always on one line: "45m", "2h", "1h 30m". Elsewhere, as people say it: "45 minutes", "3 hours 20 minutes".
+Show time short and always on one line: "45m", "2h", "1h 30m". Only a sentence in Wrapped says it as people do: "You spent 3 hours 20 minutes reading".
 
 ## Motion
 Almost none on daily screens. The one exception is a new object settling into place on Today, a little over a second. Wrapped can animate numbers and transitions. Respect reduced-motion settings.

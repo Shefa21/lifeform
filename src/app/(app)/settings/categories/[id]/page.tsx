@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Sentence } from "@/components/sentence";
 import { PlaceForm } from "@/components/place-form";
 import { must } from "@/lib/must";
 import { idSchema } from "@/lib/schemas";
@@ -19,9 +20,9 @@ export default async function PlacePage({ params }: PageProps<"/settings/categor
   const sharedWith: Partial<Record<PlaceId, string[]>> = {};
   for (const c of all) if (c.id !== id && isPlace(c.place)) (sharedWith[c.place] ??= []).push(c.name);
   return (
-    <div className="pb-8">
+    <div className="pb-12">
       <Link href="/settings/categories" className="button-quiet">Categories</Link>
-      <h1 className="mt-1 break-words">{mine.name}</h1>
+      <Sentence as="h1" className="mt-3" text={mine.name} among={1} />
       <PlaceForm id={id} place={isPlace(mine.place) ? mine.place : null} kind={mine.kind} target={mine.weekly_target} sharedWith={sharedWith} />
     </div>
   );

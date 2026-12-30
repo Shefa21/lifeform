@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityList } from "@/components/activity-list";
+import { Sentence } from "@/components/sentence";
 import { formatDate } from "@/lib/dates";
-import { countActivities, formatMinutes } from "@/lib/minutes";
+import { countActivities, shortMinutes } from "@/lib/minutes";
 import { must } from "@/lib/must";
 import { goalStatusLabels, idSchema, type GoalStatus } from "@/lib/schemas";
 import { requireUser } from "@/lib/supabase";
@@ -37,20 +38,21 @@ export default async function GoalPage({ params, searchParams }: PageProps<"/goa
   const total = totals[0];
 
   return (
-    <div className="pb-8">
+    <div className="pb-12">
       <Link href="/goals" className="button-quiet">All goals</Link>
-      <h1 className="mt-1 break-words">{goal.name}</h1>
-      <p className="hint">{goalStatusLabels[goal.status as GoalStatus]}</p>
+      <Sentence as="h1" className="mt-3" text={goal.name} among={1} />
+      <p className="mt-3 flex flex-wrap gap-x-3">
+        {total.total_minutes > 0 ? <span className="time">{shortMinutes(total.total_minutes)}</span> : <span>No time logged yet</span>}
+        <span>{goalStatusLabels[goal.status as GoalStatus]}</span>
+        {total.activity_count > 0 ? (
+          <span>
+            {countActivities(total.activity_count)}
+            {total.without_minutes > 0 ? `, ${total.without_minutes} without minutes` : ""}
+          </span>
+        ) : null}
+      </p>
 
-      <p className="mt-5 text-xl font-semibold">{total.total_minutes > 0 ? `${formatMinutes(total.total_minutes)} logged` : "No time logged yet"}</p>
-      {total.activity_count > 0 ? (
-        <p className="hint">
-          {countActivities(total.activity_count)}
-          {total.without_minutes > 0 ? `, ${total.without_minutes} without minutes` : ""}
-        </p>
-      ) : null}
-
-      <dl className="mt-5 space-y-3 border-y border-lichen py-4 break-words whitespace-pre-line [&_dt]:font-semibold">
+      <dl className="mt-10 grid gap-x-10 gap-y-6 break-words whitespace-pre-line md:grid-cols-2 [&_dd]:text-xl [&_dd]:leading-snug [&_dt]:mb-0.5 [&_dt]:opacity-80">
         <div>
           <dt>Starting point</dt>
           <dd>{goal.starting_point}</dd>
@@ -69,16 +71,14 @@ export default async function GoalPage({ params, searchParams }: PageProps<"/goa
         ) : null}
       </dl>
 
-      <div className="mt-5">
-        <Link href={`/goals/${id}/edit`} className="button-main">Edit goal</Link>
-      </div>
+      <Link href={`/goals/${id}/edit`} className="button-quiet mt-4">Edit goal</Link>
 
       {activities.length > 0 ? (
-        <section className="mt-8" aria-labelledby="activities">
-          <h2 id="activities" className="label">Activities</h2>
+        <section className="mt-10" aria-labelledby="activities">
+          <h2 id="activities" className="mb-4 opacity-80">Activities</h2>
           <ActivityList rows={activities.map((a) => ({ ...a, detail: formatDate(a.local_date, "short") }))} />
           {total.activity_count > activities.length && limit < 1000 ? (
-            <Link href={`/goals/${id}?show=${limit + PAGE}`} scroll={false} className="button-quiet">Show more</Link>
+            <Link href={`/goals/${id}?show=${limit + PAGE}`} scroll={false} className="button-quiet mt-6">Show more</Link>
           ) : null}
         </section>
       ) : null}

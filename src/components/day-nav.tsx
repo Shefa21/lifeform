@@ -2,27 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { addDays, dayPath, FIRST_DAY, formatDate, isDate, localDate, localHour } from "@/lib/dates";
-import { hourOf, type Hour } from "@/lib/today";
+import { addDays, dayPath, FIRST_DAY, formatDate, isDate } from "@/lib/dates";
 
 /** The date, small, with the days beside it. Tapping the date opens a calendar. */
-export function DayNav({ date, today, timeZone, hour, className }: { date: string; today: string; timeZone: string; hour: Hour; className: string }) {
+export function DayNav({ date, today, className }: { date: string; today: string; className: string }) {
   const router = useRouter();
-
-  // A phone can keep this page open for days. When the day or the light changes, load the new one.
-  useEffect(() => {
-    const check = () => {
-      const now = new Date();
-      if (document.visibilityState === "visible" && navigator.onLine && (localDate(now, timeZone) !== today || hourOf(localHour(now, timeZone)) !== hour)) router.refresh();
-    };
-    const timer = setInterval(check, 30_000);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [router, timeZone, today, hour]);
 
   return (
     <div className={className}>

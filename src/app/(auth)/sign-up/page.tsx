@@ -15,7 +15,7 @@ export default function SignUpPage() {
   if (sent) {
     return (
       <div className="space-y-4">
-        <h1>Check your email</h1>
+        <h1 className="say text-[3.2rem]">Check your email</h1>
         <p>Open the link we sent to {email}, then sign in.</p>
         <Link href="/sign-in" className="button-quiet">Go to sign in</Link>
       </div>
@@ -32,7 +32,7 @@ export default function SignUpPage() {
         run(() => signUp(email, password, timeZone), () => setSent(true));
       }}
     >
-      <h1 className="mb-8">Create an account</h1>
+      <h1 className="say text-[3.2rem] mb-8">Create an account</h1>
       <div>
         <label className="label" htmlFor="email">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required className="field" value={email} onChange={(e) => setEmail(e.target.value)} />

@@ -32,7 +32,7 @@ function ResetForm() {
   if (!tokens) {
     return (
       <div className="space-y-4">
-        <h1>This link no longer works</h1>
+        <h1 className="say text-[3.2rem]">This link no longer works</h1>
         <p>Links work once, for one hour.</p>
         <Link href="/forgot-password" className="button-main">Get a new link</Link>
       </div>
@@ -48,7 +48,7 @@ function ResetForm() {
         run(() => setNewPassword(password, tokens));
       }}
     >
-      <h1 className="mb-8">Choose a new password</h1>
+      <h1 className="say text-[3.2rem] mb-8">Choose a new password</h1>
       <div>
         <label className="label" htmlFor="password">New password</label>
         <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required aria-describedby="password-hint" className="field" value={password} onChange={(e) => setPassword(e.target.value)} />

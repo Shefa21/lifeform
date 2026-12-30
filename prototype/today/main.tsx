@@ -9,7 +9,7 @@ import { pictureOf, scaleOf } from "@/world/objects";
 import { isPlace, PLACES, STARTING } from "@/world/town";
 import "@/app/globals.css";
 import "./fonts.css";
-import "./options.css";
+import "./preview.css";
 
 const TODAY = "2027-03-18", NAMES = Object.keys(STARTING), goals = [{ id: "g1", name: "Finish the physics book" }];
 const say = (text: string, minutes: number | null, category: string, piece: number, goal = ""): Said => {
@@ -34,7 +34,7 @@ const past = TEN.map((e) => ({ text: e.text, category_id: e.about.split(", ")[0]
 const words = location.hash.slice(1).split(","), has = <T extends string>(list: readonly T[], or: T) => list.find((w) => words.includes(w)) ?? or;
 const STAGE: Record<string, string> = { "0": "empty", "1": "day7", "10": "day180" };
 function Page() {
-  const [type, setType] = useState(has(["type1", "type2", "type3"], "type1").slice(4)), [many, setMany] = useState(has(["none", "one", "bangla", "ten"], "one")), [hour, setHour] = useState<Hour>(has(HOURS, "evening"));
+  const [many, setMany] = useState(has(["none", "one", "bangla", "ten"], "one")), [hour, setHour] = useState<Hour>(has(HOURS, "evening"));
   const [added, setAdded] = useState<Said[]>([]), [told, setTold] = useState(""), [day, setDay] = useState(words.includes("past") ? "2027-03-17" : TODAY);
   const list = [...(many === "none" ? [] : many === "ten" ? TEN : many === "bangla" ? ONE.Bangla : ONE.English), ...added], count = many === "none" ? "0" : many === "ten" ? "10" : "1";
   useEffect(() => {
@@ -45,13 +45,12 @@ function Page() {
   }, []);
   const row = (name: string, now: string, options: readonly (readonly [string, string])[], set: (v: string) => void) => <div role="group" aria-label={name}><span>{name}</span>{options.map(([v, label]) => <button key={v} aria-pressed={v === now} onClick={() => set(v)}>{label}</button>)}</div>;
   return (
-    <div data-type={type}>
+    <div>
       <Today userId="preview" date={day} today={TODAY} timeZone="Asia/Dhaka" hour={hour} stage={has(["empty", "day1", "day7", "day31", "day180", "day365"], STAGE[count])} entries={list} saved={added.at(-1)?.id} worldOn notice={null}>
         <ActivityForm key={added.length} line userId="preview" timeZone="Asia/Dhaka" today={TODAY} date={day} categories={NAMES.map((n) => ({ id: n, name: n }))} goals={goals} past={past} savedIds={added.map((a) => a.id)} />
       </Today>
       {words.includes("clean") ? null : (
         <div className="switches">
-          {row("Type", type, [["1", "1"], ["2", "2"], ["3", "3"]], setType)}
           {row("Entries", many, [["none", "0"], ["one", "1"], ["bangla", "1 বাংলা"], ["ten", "10"]], (v) => { setMany(v as typeof many); setAdded([]); scrollTo(0, 0); })}
           {row("Light", hour, HOURS.map((h) => [h, h[0].toUpperCase() + h.slice(1)] as const), (v) => setHour(v as Hour))}
         </div>

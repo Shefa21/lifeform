@@ -5,6 +5,7 @@ import { useState } from "react";
 import { deleteCategory, saveCategory, setCategoryHidden } from "@/actions/log";
 import { countActivities } from "@/lib/minutes";
 import { NOT_DELETED } from "@/lib/result";
+import { isBangla } from "@/lib/today";
 import { ErrorText } from "./error-text";
 import { useAction } from "./use-action";
 
@@ -20,14 +21,14 @@ export function CategoryRow({ id, name, hidden, activityCount, world }: { id: st
         <button
           type="button"
           aria-expanded={false}
-          className="flex min-h-13 w-full items-center justify-between gap-4 text-left hover:bg-lichen/50"
+          className="flex min-h-13 w-full items-baseline justify-between gap-4 py-1.5 text-left hover:text-white"
           onClick={() => {
             setText(name);
             setOpen(true);
           }}
         >
-          <span className={`min-w-0 break-words ${hidden ? "text-ink/75" : ""}`}>{name}</span>
-          {hidden || world ? <span className="hint shrink-0">{hidden ? "Hidden" : world}</span> : null}
+          <span lang={isBangla(name) ? "bn" : undefined} className={`say min-w-0 text-[1.7rem] ${hidden ? "opacity-65" : ""}`}>{name}</span>
+          {hidden || world ? <span className="shrink-0">{hidden ? "Hidden" : world}</span> : null}
         </button>
       </li>
     );
@@ -43,7 +44,7 @@ export function CategoryRow({ id, name, hidden, activityCount, world }: { id: st
           run(() => saveCategory(text, id), close);
         }}
       >
-        <input aria-label={`New name for ${name}`} className="field" maxLength={40} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+        <input aria-label={`New name for ${name}`} className="field say text-[1.7rem]!" maxLength={40} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="button-quiet shrink-0" disabled={pending}>Rename</button>
       </form>
       <p className="hint">{activityCount === 0 ? "No activities" : countActivities(activityCount)}</p>
@@ -68,7 +69,7 @@ export function AddCategory() {
   return (
     <form
       method="post"
-      className="mt-6 space-y-3"
+      className="mt-10 space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => saveCategory(name, null), () => setName(""));

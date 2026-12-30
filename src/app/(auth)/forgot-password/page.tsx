@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
   if (sent) {
     return (
       <div className="space-y-4">
-        <h1>Check your email</h1>
+        <h1 className="say text-[3.2rem]">Check your email</h1>
         <p>If {email} has an account, a link to choose a new password is on its way. It works once, for one hour.</p>
         <Link href="/sign-in" className="button-quiet">Back to sign in</Link>
       </div>
@@ -30,7 +30,7 @@ export default function ForgotPasswordPage() {
         run(() => requestReset(email), () => setSent(true));
       }}
     >
-      <h1>Forgot password</h1>
+      <h1 className="say text-[3.2rem]">Forgot password</h1>
       <p>We&apos;ll email you a link to choose a new one.</p>
       <div>
         <label className="label" htmlFor="email">Email</label>

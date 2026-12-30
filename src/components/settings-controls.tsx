@@ -13,13 +13,13 @@ export function TimeZoneSelect({ timeZone, zones }: { timeZone: string; zones: s
   const { pending, error, run } = useAction();
   return (
     <div>
-      <label className="label" htmlFor="time-zone">Time zone</label>
+      <label className="say block text-[2.1rem]" htmlFor="time-zone">Time zone</label>
       <select id="time-zone" className="field" value={timeZone} disabled={pending} onChange={(e) => run(() => setTimeZone(e.target.value))}>
         {zones.map((z) => (
           <option key={z} value={z}>{z.replaceAll("_", " ")}</option>
         ))}
       </select>
-      <p className="hint mt-1.5">Decides when a new day starts. Past activities keep their dates.</p>
+      <p className="mt-2">Decides when a new day starts. Past activities keep their dates.</p>
       <ErrorText>{error}</ErrorText>
     </div>
   );
@@ -29,11 +29,14 @@ export function WorldSwitch({ on }: { on: boolean }) {
   const { pending, error, run } = useAction();
   return (
     <div>
-      <label className="flex min-h-11 items-center gap-3 font-semibold">
-        <input type="checkbox" className="size-5 accent-river" checked={on} disabled={pending} onChange={(e) => run(() => setWorldOn(e.target.checked))} />
-        World
+      <label className="group flex min-h-11 items-baseline justify-between gap-6 has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-lamp">
+        <input type="checkbox" role="switch" className="sr-only" checked={on} disabled={pending} onChange={(e) => run(() => setWorldOn(e.target.checked))} />
+        <span className="say text-[2.1rem]">World</span>
+        <span className="flex gap-4 text-lg" aria-hidden>
+          {[true, false].map((is) => <span key={String(is)} className={is === on ? "text-lamp underline decoration-2 underline-offset-[0.45em]" : ""}>{is ? "On" : "Off"}</span>)}
+        </span>
       </label>
-      <p className="hint">Your year as a valley, built by what you log. Nothing else depends on it.</p>
+      <p>Your year as a valley, built by what you log. Nothing else depends on it.</p>
       <ErrorText>{error}</ErrorText>
     </div>
   );
@@ -71,10 +74,10 @@ export function ExportButton({ timeZone }: { timeZone: string }) {
 
   return (
     <div>
-      <button type="button" className="button-quiet" disabled={state === "working"} onClick={download}>
+      <button type="button" className="say min-h-11 text-left text-[2.1rem] hover:text-white disabled:opacity-60" disabled={state === "working"} onClick={download}>
         {state === "working" ? "Preparing…" : "Export everything"}
       </button>
-      <p className="hint">A JSON file with all your activities, goals and categories.</p>
+      <p>A JSON file with all your activities, goals and categories.</p>
       <ErrorText>{state === "failed" ? "The export didn't work. Check your connection and try again." : null}</ErrorText>
     </div>
   );
@@ -91,7 +94,7 @@ export function SignOutButton({ userId }: { userId: string }) {
         } catch {}
       }}
     >
-      <button type="submit" className="button-quiet">Sign out</button>
+      <button type="submit" className="say min-h-11 text-left text-[2.1rem] hover:text-white">Sign out</button>
     </form>
   );
 }

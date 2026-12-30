@@ -9,13 +9,14 @@ export default async function SettingsPage() {
   const { id, email, timeZone, worldOn } = await requireUser();
   const zones = [...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort();
   return (
-    <div className="pb-8">
+    <div className="pb-12">
       <h1>Settings</h1>
       <p className="hint break-words">{email}</p>
-      <div className="mt-5 divide-y divide-lichen border-y border-lichen *:py-4">
-        <div>
-          <Link href="/settings/categories" className="button-quiet">Categories</Link>
-        </div>
+      <div className="mt-6 space-y-9">
+        <Link href="/settings/categories" className="block hover:text-white">
+          <span className="say block text-[2.1rem]">Categories</span>
+          <span className="mt-1.5 block">Rename, hide or add{worldOn ? ", and choose what they build" : ""}</span>
+        </Link>
         <WorldSwitch on={worldOn} />
         <TimeZoneSelect timeZone={timeZone} zones={zones} />
         <ExportButton timeZone={timeZone} />

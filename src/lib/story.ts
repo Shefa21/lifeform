@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatDate } from "./dates";
-import { countActivities, formatMinutes } from "./minutes";
+import { countActivities, formatMinutes, shortMinutes } from "./minutes";
 import { monthName, type Period } from "./periods";
 import { goalStatuses, goalStatusLabels } from "./schemas";
 
@@ -69,7 +69,7 @@ export function categoryFact(c: Wrapped["categories"][number]): Screen {
 
 function bars(items: { label: string; minutes: number; times: number }[]): Bar[] {
   const most = Math.max(1, ...items.map((i) => i.minutes));
-  return items.map((i) => ({ label: i.label, size: i.minutes / most, text: i.minutes > 0 ? formatMinutes(i.minutes) : i.times > 0 ? times(i.times) : "Nothing logged" }));
+  return items.map((i) => ({ label: i.label, size: i.minutes / most, text: i.minutes > 0 ? shortMinutes(i.minutes) : i.times > 0 ? times(i.times) : "Nothing logged" }));
 }
 
 const MOST_BARS = 13;
@@ -140,7 +140,7 @@ export function buildStory(period: Period, w: Wrapped): Screen[] {
       screens.push({
         kind: "changes",
         title: `What changed most since ${period.previousTitle}`,
-        rows: w.previous.categories.slice(0, 5).map((c) => ({ label: c.name, text: `${formatMinutes(Math.abs(c.change))} ${c.change > 0 ? "more" : "less"}` })),
+        rows: w.previous.categories.slice(0, 5).map((c) => ({ label: c.name, text: `${shortMinutes(Math.abs(c.change))} ${c.change > 0 ? "more" : "less"}` })),
       });
     }
   }

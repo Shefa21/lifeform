@@ -12,12 +12,14 @@ export const stageOf = (entries: number) => STAGES.find(([from]) => entries >= f
 export const isBangla = (text: string) => (text.match(/[\u0980-\u09ff]/g)?.length ?? 0) > text.length / 4;
 
 const letters = (word: string) => [...new Intl.Segmenter("bn", { granularity: "grapheme" }).segment(word)].length;
+/** The width of the longest word, in parts of the letter size. Bangla letters are wider. */
+export const longestWord = (text: string) => Math.max(...text.split(/\s+/).map((w) => letters(w) * (isBangla(w) ? 0.74 : 0.52)));
 /**
  * Short sentences on a quiet day are the largest. Long ones, and full days, get smaller but never small. In rem, for a phone.
  * The longest word must fit beside its object: a word is never broken to make it larger.
  */
 export function sizeFor(text: string, entries: number): number {
-  const length = text.length, longest = Math.max(...text.split(/\s+/).map((w) => letters(w) * (isBangla(w) ? 0.74 : 0.52)));
+  const length = text.length, longest = longestWord(text);
   const sizes = entries === 1 ? [3, 2.5, 2.05, 1.6] : entries < 5 ? [2.2, 1.95, 1.65, 1.4] : [1.8, 1.62, 1.42, 1.26];
   return Math.max(1.2, Math.min(sizes[length <= 42 ? 0 : length <= 84 ? 1 : length <= 150 ? 2 : 3], Math.round(1250 / longest) / 100));
 }

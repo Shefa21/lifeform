@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { deleteActivity, saveActivity } from "@/actions/log";
 import { addDays, dayName, dayPath, FIRST_DAY, formatDate, localDate, needsDayQuestion } from "@/lib/dates";
 import { draftKey, forgetDraft, readDraft, writeDraft, type Draft } from "@/lib/draft";
-import { formatMinutes, parseMinutes, shortMinutes } from "@/lib/minutes";
+import { parseMinutes, shortMinutes } from "@/lib/minutes";
 import { NOT_DELETED } from "@/lib/result";
 import { suggest, type PastActivity } from "@/lib/suggest";
 import { isBangla } from "@/lib/today";
@@ -136,8 +136,8 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
       ref={box}
       method="post"
       noValidate
-      className={line ? css.write : "flex flex-1 flex-col"}
-      data-open={line && open ? "" : undefined}
+      className={line ? css.write : css.sheet}
+      data-open={open ? "" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -153,7 +153,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
           </div>
         ) : fields.text.trim() ? <span className={css.kept}>Not saved yet</span> : null
       ) : (
-        <header className="flex items-start justify-between gap-4">
+        <header className="mb-3 flex min-h-11 items-center justify-between gap-4">
           <div>
             <h1>{isNew ? "Add activity" : "Edit activity"}</h1>
             {isNew ? <p className="hint">{dayText}</p> : null}
@@ -163,7 +163,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
           </Link>
         </header>
       )}
-      {line ? (
+      {(
         <textarea
           id="text"
           rows={1}
@@ -176,6 +176,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
           autoComplete="off"
           enterKeyHint="done"
           onFocus={() => {
+            if (!line) return;
             setOpen(true);
             box.current?.scrollTo(0, 0);
           }}
@@ -186,11 +187,11 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
           }}
           onChange={(e) => set({ text: e.target.value.replace(/\n/g, " ") })}
         />
-      ) : null}
+      )}
 
-      <div className={line ? "mt-5 space-y-7 pb-6" : "mt-5 space-y-6 pb-6"} hidden={!open}>
+      <div className="mt-5 space-y-7 pb-6" hidden={!open}>
         {restored ? (
-          <div className={line ? "" : "bg-lichen/60 px-4 py-2"}>
+          <div>
             <p>{isNew ? `This wasn't saved last time. It's for ${formatDate(fields.date)}.` : "These changes weren't saved last time."}</p>
             <button
               type="button"
@@ -202,30 +203,15 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
           </div>
         ) : null}
 
-        {line ? null : (
-          <div>
-            <label className="label" htmlFor="text">What did you do?</label>
-            <input
-              id="text"
-              className="field"
-              value={fields.text}
-              maxLength={300}
-              autoComplete="off"
-              enterKeyHint="done"
-              onChange={(e) => set({ text: e.target.value })}
-            />
-          </div>
-        )}
-
         {isNew && fields.text === "" && recent.length > 0 ? (
           <section aria-labelledby="recent">
             <h2 id="recent" className="label">Do one again</h2>
-            <ul className="divide-y divide-lichen border-y border-lichen">
+            <ul>
               {recent.map((p) => (
                 <li key={p.text}>
-                  <button type="button" className="flex min-h-12 w-full items-center justify-between gap-4 py-2 text-left hover:bg-lichen/50" onClick={() => set({ text: p.text })}>
+                  <button type="button" className="flex min-h-12 w-full items-center justify-between gap-4 py-2 text-left hover:text-white" onClick={() => set({ text: p.text })}>
                     <span className="min-w-0 truncate">{p.text}</span>
-                    {p.minutes ? <span className="hint shrink-0">{line ? shortMinutes(p.minutes) : formatMinutes(p.minutes)}</span> : null}
+                    {p.minutes ? <span className="hint shrink-0">{shortMinutes(p.minutes)}</span> : null}
                   </button>
                 </li>
               ))}
@@ -237,16 +223,16 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
 
         <fieldset>
           <legend className="label">
-            Minutes <span className="font-normal text-ink/75">(optional)</span>
+            Minutes (optional)
           </legend>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap">
             {QUICK_MINUTES.map((m) => (
               <button
                 key={m}
                 type="button"
                 aria-label={`${m} minutes`}
                 aria-pressed={minutes === m}
-                className="choice flex-1 justify-center px-0! aria-pressed:bg-ink aria-pressed:text-mist"
+                className="choice"
                 onClick={() => set({ minutes: minutes === m ? "" : String(m) })}
               >
                 {m}
@@ -291,7 +277,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
               <input id="date" type="date" required min={FIRST_DAY} max={today} className="field" value={fields.date} onChange={(e) => set({ date: e.target.value })} />
             </div>
             {confirmDelete ? (
-              <div className="bg-lichen/60 px-4 py-2">
+              <div>
                 <p>Delete this activity? This can&apos;t be undone.</p>
                 <div className="flex gap-6">
                   <button type="button" className="button-quiet" disabled={pending} onClick={() => {
@@ -314,7 +300,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
         )}
       </div>
 
-      <div hidden={!open} className="sticky bottom-0 mt-auto space-y-3 border-t border-lichen bg-mist pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div hidden={!open} className="sticky bottom-0 mt-auto space-y-3 bg-deep pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ErrorText>{error}</ErrorText>
         {slow && !deleting ? <p role="status">Still saving. The connection is slow. What you typed is kept on this phone.</p> : null}
         {askDay ? (
@@ -322,9 +308,9 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
             <legend className="label">Today or yesterday?</legend>
             <div className="grid grid-cols-2 gap-3">
               {[askDay, addDays(askDay, -1)].map((day, i) => (
-                <button key={day} type="button" className="button-main min-w-0! flex-col px-2! py-2 md:w-full!" onClick={() => save(day)}>
+                <button key={day} type="button" className="button-main flex-col items-start! gap-1 py-2" onClick={() => save(day)}>
                   {i === 0 ? "Today" : "Yesterday"}
-                  <span className="text-base font-normal">{formatDate(day).replace(/^\w+, /, "")}</span>
+                  <span className="font-sans text-base font-light">{formatDate(day).replace(/^\w+, /, "")}</span>
                 </button>
               ))}
             </div>
@@ -346,11 +332,11 @@ function Radios(props: { legend: string; name: string; options: Choice[]; value:
   return (
     <fieldset>
       <legend className="label">{props.legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap">
         {props.options.map((o) => (
           <label key={o.id} className="choice max-w-full">
             <input type="radio" name={props.name} className="sr-only" checked={props.value === o.id} onChange={() => props.onChange(o.id)} />
-            <span className="min-w-0 truncate">{o.name}</span>
+            <span className="min-w-0 truncate py-2.5">{o.name}</span>
           </label>
         ))}
       </div>

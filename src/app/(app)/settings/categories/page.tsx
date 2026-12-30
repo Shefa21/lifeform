@@ -17,11 +17,11 @@ export default async function CategoriesPage() {
   ]);
   const count = new Map(counts.map((c) => [c.category_id, c.activity_count as number]));
   return (
-    <div className="pb-8">
+    <div className="pb-12">
       <Link href="/settings" className="button-quiet">Settings</Link>
-      <h1 className="mt-1">Categories</h1>
-      <p className="hint">Hiding or renaming keeps everything you&apos;ve logged.</p>
-      <ul className="mt-5 divide-y divide-lichen border-y border-lichen">
+      <h1 className="say mt-3 text-[3.2rem]">Categories</h1>
+      <p className="mt-2">Hiding or renaming keeps everything you&apos;ve logged.</p>
+      <ul className="mt-6">
         {categories.map((c) => (
           <CategoryRow key={c.id} id={c.id} name={c.name} hidden={c.hidden} activityCount={count.get(c.id) ?? 0} world={worldOn ? placeText(c.place, c.kind) : null} />
         ))}

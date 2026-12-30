@@ -7,7 +7,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   const { confirmed } = await searchParams;
   return (
     <>
-      <h1 className="mb-8">LIFEFORM</h1>
+      <h1 className="say text-[3.2rem] mb-8">LIFEFORM</h1>
       <SignInForm confirmed={confirmed === "1"} />
     </>
   );
