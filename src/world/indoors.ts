@@ -72,7 +72,7 @@ export const stoneWall = (wall: Texture) => indoor(`
   shade = mix(.55, 1., smoothstep(.5, 1.6, vP.y)) * mix(1., .5, smoothstep(6., 10., vP.y));`, { uWall: { value: wall }, uTop: hand.uTop });
 
 export const roofWood = () => indoor(`
-  vec2 q = abs(n.x) > .5 ? vP.zy : vec2(vP.x, vP.y + vP.z); col = grain(q, vec3(.035, .02, .011), vec3(.12, .072, .04)); float board = abs(fract(q.y / .24) - .5); col *= .55 + .45 * smoothstep(.0, .06, .5 - board); shade = .8;`);
+  vec2 q = abs(n.x) > .5 ? vP.zy : vec2(vP.x, vP.y + vP.z); col = grain(q, vec3(.035, .02, .011), vec3(.12, .072, .04)); float board = abs(fract(q.y / .24) - .5); col *= .55 + .45 * smoothstep(.0, .06, .5 - board); shade = .8;`, { uTop: hand.uTop });
 
 /** Shelves, tables, chairs. Fibres run along the longest side of each face. */
 export const furniture = () => indoor(`

@@ -16,7 +16,7 @@
 .title { margin: 0; display: flex; gap: 12px; align-items: baseline; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
 .title b { font-size: 22px; font-weight: 650; }
 .places { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; }
-.card { width: min(440px, 100%); padding: 16px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.86); user-select: text; -webkit-user-select: text; }
+.card { box-sizing: border-box; width: min(440px, 100%); padding: 16px 18px; border-radius: 8px; background: rgb(18 20 31 / 0.86); user-select: text; -webkit-user-select: text; }
 .card p { margin: 0 0 4px; color: #d5d4de; }
 .card .text { margin-bottom: 8px; font-size: 19px; line-height: 1.5; color: #fff; overflow-wrap: anywhere; max-height: 34vh; overflow-y: auto; }
 .said { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow-y: auto; }
