@@ -138,6 +138,15 @@
 .write :global(.button-main) { justify-content: flex-start; width: 100% !important; padding: 0; background: none; color: var(--lamp); font-family: var(--say); font-weight: var(--say-weight); font-size: calc(1.9rem * var(--say-size)); text-align: left; }
 .write :global(.button-main span) { font-family: var(--tell); font-weight: var(--tell-weight); }
 
+/* Short screens: less sky, so that the first sentence is whole. The picture moves with it, so words stay on the dark water */
+@media (max-height: 44rem) {
+  .today { --from: min(97.4vw, 38svh); }
+}
+@media (max-height: 28rem) {
+  .today { --from: 12svh; }
+  .tabs a { min-height: 2.75rem; }
+}
+
 @media (min-aspect-ratio: 1/1) and (min-width: 56rem) {
   /* The picture is 1440 by 900. The date and the ways out stand on the left, the day on the right */
   .today {

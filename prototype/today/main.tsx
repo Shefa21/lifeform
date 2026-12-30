@@ -52,7 +52,7 @@ function Page() {
       {words.includes("clean") ? null : (
         <div className="switches">
           {row("Type", type, [["1", "1"], ["2", "2"], ["3", "3"]], setType)}
-          {row("Entries", many, [["none", "0"], ["one", "1"], ["bangla", "১"], ["ten", "10"]], (v) => { setMany(v as typeof many); setAdded([]); scrollTo(0, 0); })}
+          {row("Entries", many, [["none", "0"], ["one", "1"], ["bangla", "1 বাংলা"], ["ten", "10"]], (v) => { setMany(v as typeof many); setAdded([]); scrollTo(0, 0); })}
           {row("Light", hour, HOURS.map((h) => [h, h[0].toUpperCase() + h.slice(1)] as const), (v) => setHour(v as Hour))}
         </div>
       )}
