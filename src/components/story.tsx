@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { sentenceOf, type Screen } from "@/lib/story";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { partsOf, sentenceOf, type Screen } from "@/lib/story";
 import type { Paint } from "@/lib/story-colours";
 import { WIDE } from "@/lib/own-valley";
 import { NextChange, type NextChangeProps } from "./next-change";
@@ -106,7 +106,8 @@ export function Story({ screens, paints, title, stage, hour, journey, next }: Pr
           {screen.kind === "end" && next ? <div className="story-rise pb-[max(3.5rem,env(safe-area-inset-bottom))]" style={{ animationDelay: "700ms" }}><NextChange key={`${next.chosen?.category_id}${next.chosen?.direction}`} {...next} /></div> : null}
         </div>
 
-        <div className="absolute inset-x-6 bottom-2 flex justify-between opacity-0 focus-within:opacity-100">
+        {/* For the keyboard. Unseen, they must not take a tap meant for what lies below them */}
+        <div className="pointer-events-none absolute inset-x-6 bottom-2 flex justify-between opacity-0 focus-within:pointer-events-auto focus-within:opacity-100">
           <button type="button" className="min-h-11 px-2 underline" disabled={index === 0} onClick={() => go(-1)}>Back</button>
           <button type="button" className="min-h-11 px-2 underline" disabled={index === last} onClick={() => go(1)}>Next</button>
         </div>
@@ -120,6 +121,8 @@ const lang = (text: string) => (isBangla(text) ? "bn" : undefined);
 const fit = (text: string, most: number, rem: number, tall = 14) => ({ fontSize: `min(${most}vw, ${tall}svh, ${(84 / longestWord(text)).toFixed(1)}vw, ${(44 / longestWord(text)).toFixed(1)}rem, ${rem}rem)` });
 const big = (text: string) => (text.length > 60 ? fit(text, 10, 3.6) : text.length > 24 ? fit(text, 17, 6.4) : fit(text, 34, 11, 19));
 const huge = "say text-balance";
+/** Never "2 hours 1" and then "minute". Only a number that is too wide for the screen stands above its word. */
+const Together = ({ text }: { text: string }) => partsOf(text).map((p, i) => <Fragment key={i}>{i ? " " : ""}{p.includes(" ") ? <span className="inline-block">{p}</span> : p}</Fragment>);
 const side = "say text-[clamp(1.7rem,7.4vw,2.6rem)] leading-[1.05]!";
 const around = "text-[clamp(1.4rem,6.2vw,2.2rem)] leading-tight text-pretty break-words";
 /** Every screen stands where the cover's words do. */
@@ -148,14 +151,14 @@ function ScreenView({ screen: s, paint, written, small, more }: { small: boolean
     case "fact":
       if (written) return (
         <div className={low}>
-          <p className={`story-rise ${side}`} lang={lang(s.after ?? "")}>{sentenceOf(s)}</p>
+          <p className={`story-rise ${side}`} lang={lang(s.after ?? "")}><Together text={sentenceOf(s)} /></p>
           {s.note ? <p className="story-rise pt-3 text-lg" style={{ animationDelay: "300ms" }}>{s.note}</p> : null}
         </div>
       );
       return (
         <div className={`${low} space-y-3`}>
           {s.before ? <p className={`story-rise ${around}`}>{s.before}</p> : null}
-          <p className={`story-rise ${huge}`} lang={lang(s.big)} style={{ ...(small ? fit(s.big, 13, 4) : big(s.big)), animationDelay: "150ms" }}>{s.big}</p>
+          <p className={`story-rise ${huge}`} lang={lang(s.big)} style={{ ...(small ? fit(s.big, 13, 4) : big(s.big)), animationDelay: "150ms" }}><Together text={s.big} /></p>
           {s.after ? <p className={`story-rise ${around} line-clamp-5`} lang={lang(s.after)} style={{ animationDelay: "300ms" }}>{s.after}</p> : null}
           {s.note ? <p className="story-rise pt-4 text-lg" style={{ animationDelay: "450ms" }}>{s.note}</p> : null}
         </div>

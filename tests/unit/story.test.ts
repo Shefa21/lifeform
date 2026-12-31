@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePeriod } from "@/lib/periods";
-import { buildStory, categoryFact, sentenceOf, type Screen, type Wrapped } from "@/lib/story";
+import { buildStory, categoryFact, partsOf, sentenceOf, type Screen, type Wrapped } from "@/lib/story";
 import { monthCombinations, paints } from "@/lib/story-colours";
 
 const empty: Wrapped = {
@@ -100,4 +100,10 @@ describe("Wrapped colours", () => {
     expect(new Set(monthCombinations.map(String)).size).toBe(12);
     for (const c of monthCombinations) expect(new Set(c).size).toBe(3);
   });
+});
+
+it("keeps a number beside its word", () => {
+  expect(partsOf("2 hours 1 minute more")).toEqual(["2 hours", "1 minute", "more"]);
+  expect(partsOf("1,250 minutes")).toEqual(["1,250 minutes"]);
+  expect(partsOf("Read for 3 hours, পথের পাঁচালী").join(" ")).toBe("Read for 3 hours, পথের পাঁচালী");
 });

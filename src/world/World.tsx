@@ -32,7 +32,7 @@ export default function World({ town, hour, goals = [], goal, onGoal, base, look
   const built = useMemo(() => PLACE_IDS.filter((id) => town.places[id]), [town]);
   const drawn = useCallback(() => { setReady(true); onReady?.(); }, [onReady]);
   const { stop, place, entry, look: seen } = travel, day = stop === "day" ? seen : null, month = stop === "month" ? seen : null, at = place && stop !== "valley" ? PLACES[place] : null, piece = stop === "piece" ? entry : null, count = place ? travel.pieces().length : 0;
-  const shining = goals.find((g) => g.id === bright) ?? null, lit = useMemo(() => (bright ? litOf(town, (e) => e.goalId === bright) : null), [town, bright]);
+  const shining = goals.find((g) => g.id === bright) ?? null, glowing = shining?.id, lit = useMemo(() => (glowing ? litOf(town, (e) => e.goalId === glowing) : null), [town, glowing]);
   // Without flights, each new view fades in
   const view = useRef<HTMLDivElement>(null), where = [stop, place, piece?.id, seen?.date].join();
   useEffect(() => { if (travel.still) view.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" }); }, [travel, where]);

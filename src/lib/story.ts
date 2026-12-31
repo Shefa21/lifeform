@@ -83,6 +83,9 @@ export function changeFact(chosen: Chosen, w: Wrapped, period: Period): Screen {
   return { kind: "fact", about: { category: c.name }, before, big: formatMinutes(c.minutes), after: since(w, c.name, period.previousTitle), note: bare(c.without_minutes) };
 }
 
+/** "2 hours 1 minute more" in parts, so that a number and its word can share a line: "2 hours", "1 minute", "more". */
+export const partsOf = (text: string) => text.match(/[\d,]+ (?:hour|minute)s?(?!\S)|\S+/g) ?? [];
+
 /** A fact as one sentence. A comparison comes after a comma. */
 export const sentenceOf = (s: { before: string; big: string; after?: string }) => `${s.before} ${s.big}${s.after ? `${/^(\d|the same)/.test(s.after) ? "," : ""} ${s.after}` : ""}`.trim();
 
