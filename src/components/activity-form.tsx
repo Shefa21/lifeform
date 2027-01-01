@@ -53,6 +53,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
   const [noteOpen, setNoteOpen] = useState(fields.note !== "");
   const [open, setOpen] = useState(!line);
   const box = useRef<HTMLFormElement>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
   const [askDay, setAskDay] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -118,7 +119,12 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
   }
 
   function submit() {
-    if (!fields.text.trim()) return setError("Write what you did.");
+    if (!fields.text.trim()) {
+      setError("Write what you did.");
+      textInput.current?.focus();
+      textInput.current?.scrollIntoView({ block: "center" });
+      return;
+    }
     if (!categoryId) return setError("Choose a category.");
     if (minutes === "invalid") return setError("Minutes must be a whole number from 1 to 1440, or empty.");
     const now = new Date();
@@ -165,6 +171,7 @@ function Form({ ready, line = false, userId, timeZone, today, date, categories, 
       )}
       {(
         <textarea
+          ref={textInput}
           id="text"
           rows={1}
           className={css.line}
