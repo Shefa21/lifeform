@@ -6,6 +6,14 @@ LIFEFORM is a calm, private daily activity log where activities can count toward
 
 Live app: https://lifeform-kappa.vercel.app
 
+## Demo (Day 0 → Day 365)
+
+Watch the app and 3D valley grow from an empty shore on Day 0 through Day 1, Day 7, Day 31, Day 180, and Day 365, into Goals and Yearly Wrapped:
+
+![LIFEFORM Demo — Day 0 to Day 365](docs/demo.gif)
+
+▶ **[Download / watch the full HD demo video (48s, 1280×720 WebM)](https://github.com/Shefa21/lifeform/raw/main/docs/lifeform-demo.webm)** ([docs/lifeform-demo.webm](docs/lifeform-demo.webm))
+
 ---
 
 ## Features
